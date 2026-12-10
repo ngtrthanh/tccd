@@ -31,6 +31,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      issues: write
     steps:
       - uses: actions/checkout@v4
 
@@ -79,8 +80,23 @@ jobs:
           echo "--- logs"
           docker logs congdoan | tail -20
 
-      - name: Log in to GHCR
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Diagnostics on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          {
+            echo "workflow: $GITHUB_WORKFLOW  job: $GITHUB_JOB  sha: $GITHUB_SHA"
+            docker version 2>&1 | head -20
+            echo '--- build with plain progress'
+            docker build --progress=plain --tag congdoan-cfc:diag . 2>&1 | tail -120
+          } > /tmp/diag.txt 2>&1
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "CI diag: $GITHUB_WORKFLOW @ ${GITHUB_SHA:0:7}" \
+            --body-file /tmp/diag.txt || true
+
+      - name: Log in to GHCR        if: startsWith(github.ref, 'refs/tags/v')
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
