@@ -31,7 +31,6 @@ jobs:
     permissions:
       contents: read
       packages: write
-      issues: write
     steps:
       - uses: actions/checkout@v4
 
@@ -41,7 +40,7 @@ jobs:
       - name: Show image size
         run: docker images "$IMAGE:ci" --format '{{.Repository}}:{{.Tag}} {{.Size}}'
 
-      - name: Smoke test (boot, health, first-run admin)
+      - name: Smoke test (boot, health, auth gate, graceful stop)
         run: |
           set -euo pipefail
           docker volume create cd-data
@@ -61,46 +60,24 @@ jobs:
           echo "--- healthcheck subcommand"
           docker exec congdoan /app/congdoan healthcheck -port 8080
 
-          echo "--- login page"
+          echo "--- login page reachable"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/login)" = "200"
 
           echo "--- unauthenticated API must be 401"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/summary)" = "401"
 
-          echo "--- accounts created on first run"
-          docker exec congdoan /app/congdoan passwd -list -data /data
+          echo "--- account created on first run (container finds /data via CONGDOAN_DATA)"
+          docker exec congdoan /app/congdoan passwd -list
 
-          echo "--- bootstrap password file"
-          docker exec congdoan /app/congdoan passwd -user admin -password "CI-only!2026" -data /data
+          echo "--- password reset via CLI"
+          docker exec congdoan /app/congdoan passwd -user admin -password "CI-only!2026"
 
-          echo "--- graceful stop"
+          echo "--- graceful stop must exit 0"
           docker stop --time 15 congdoan
           test "$(docker inspect -f '{{.State.ExitCode}}' congdoan)" = "0"
 
           echo "--- logs"
           docker logs congdoan | tail -20
-
-      - name: Diagnostics on failure
-        if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set +e
-          {
-            echo "workflow: $GITHUB_WORKFLOW  job: $GITHUB_JOB  sha: $GITHUB_SHA"
-            docker version 2>&1 | head -20
-            echo '--- container state'
-            docker ps -a 2>&1
-            docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}}' congdoan 2>&1
-            echo '--- container logs'
-            docker logs congdoan 2>&1 | tail -40
-            echo '--- exec probes'
-            docker exec congdoan /app/congdoan passwd -list -data /data 2>&1
-            docker exec congdoan /app/congdoan healthcheck -port 8080 2>&1
-          } > /tmp/diag.txt 2>&1
-          gh issue create --repo "$GITHUB_REPOSITORY" \
-            --title "CI diag: $GITHUB_WORKFLOW @ ${GITHUB_SHA:0:7}" \
-            --body-file /tmp/diag.txt || true
 
       - name: Log in to GHCR
         if: startsWith(github.ref, 'refs/tags/v')

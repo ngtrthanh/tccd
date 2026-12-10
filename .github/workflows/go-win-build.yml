@@ -21,9 +21,6 @@ on:
 jobs:
   windows-binary:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      issues: write
     steps:
       - uses: actions/checkout@v4
 
@@ -66,24 +63,6 @@ jobs:
               assert subsystem == want, f"{name}: expected subsystem {want}, got {subsystem}"
           PY
           ls -lh dist/
-
-      - name: Diagnostics on failure
-        if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set +e
-          {
-            echo "workflow: $GITHUB_WORKFLOW  job: $GITHUB_JOB  sha: $GITHUB_SHA"
-            go version
-            go env GOOS GOARCH CGO_ENABLED GOFLAGS
-            echo '--- verbose build attempt'
-            CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -tags desktop -trimpath \
-              -ldflags "-s -w -H=windowsgui" -o dist/CongDoan-CFC.exe ./cmd/congdoan 2>&1 | tail -80
-          } > /tmp/diag.txt 2>&1
-          gh issue create --repo "$GITHUB_REPOSITORY" \
-            --title "CI diag: $GITHUB_WORKFLOW @ ${GITHUB_SHA:0:7}" \
-            --body-file /tmp/diag.txt || true
 
       - uses: actions/upload-artifact@v4
         with:

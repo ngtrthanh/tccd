@@ -48,6 +48,13 @@ CongDoan-CFC.exe -no-auth                            # TẮT xác thực (chỉ 
 | `-bind <addr>` | địa chỉ lắng nghe: `127.0.0.1` (mặc định, chỉ máy này) hoặc `0.0.0.0` để mở trong LAN |
 | `-admin-pass` / `-require-mfa` / `-no-auth` | mật khẩu admin lần đầu / bắt buộc MFA / tắt xác thực |
 
+Biến môi trường (tiện cho Docker/systemd):
+
+| Biến | Ý nghĩa |
+|---|---|
+| `CONGDOAN_DATA` | thư mục dữ liệu mặc định (container: `/data`) |
+| `CONGDOAN_LEDGERS` | thư mục sổ tháng mặc định (container: `/ledgers`) |
+
 ## 2. Đăng nhập, phân quyền, MFA
 
 | Vai trò | Xem báo cáo | Sửa thu chi & sổ quỹ | Nhập sổ tháng | Người dùng / nhật ký | Tắt app |
