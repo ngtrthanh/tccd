@@ -21,15 +21,12 @@ on:
 jobs:
   windows-binary:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: app
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: app/go.mod
+          go-version-file: go.mod
 
       - name: Test
         run: go test ./...
@@ -53,20 +50,21 @@ jobs:
           go build -trimpath -ldflags "-s -w" \
             -o dist/congdoan-cli.exe ./cmd/congdoan
 
-      - name: Smoke-test the binaries
+      - name: Verify PE subsystems (no console window for the GUI build)
         run: |
-          file dist/CongDoan-CFC.exe dist/congdoan-cli.exe
           python3 - <<'PY'
           import struct
-          for name in ("dist/CongDoan-CFC.exe", "dist/congdoan-cli.exe"):
+          for name, want in (("dist/CongDoan-CFC.exe", 2), ("dist/congdoan-cli.exe", 3)):
               data = open(name, "rb").read()
               pe = struct.unpack_from("<I", data, 0x3C)[0]
               subsystem = struct.unpack_from("<H", data, pe + 0x5C)[0]
               label = {2: "WINDOWS_GUI", 3: "WINDOWS_CUI"}.get(subsystem, subsystem)
               print(f"{name}: subsystem={label}")
+              assert subsystem == want, f"{name}: expected subsystem {want}, got {subsystem}"
           PY
+          ls -lh dist/
 
       - uses: actions/upload-artifact@v4
         with:
           name: CongDoan-CFC-Windows10-x64
-          path: app/dist/*.exe
+          path: dist/*.exe
