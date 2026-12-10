@@ -1,0 +1,175 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Tổng quan quỹ công đoàn {{.Year}}</h1>
+    <p class="muted">
+      {{if .YT.FirstMonth}}{{period .YT.FirstMonth}} → {{period .YT.LastMonth}} · {{.YT.Months}} kỳ{{else}}Chưa có dữ liệu{{end}}
+      · Đơn vị: VND
+    </p>
+  </div>
+  <div class="actions">
+    <a class="btn ghost" href="/summary?year={{.Year}}">Báo cáo tài chính</a>
+    <a class="btn ghost" href="/activities?year={{.Year}}">Sổ hoạt động</a>
+    {{if .CanWrite}}<a class="btn" href="/import">Quét sổ tháng</a>{{end}}
+  </div>
+</div>
+
+{{template "kpi" .YT}}
+
+<section class="card">
+  <div class="card-head">
+    <h2>Thu – chi theo tháng</h2>
+    <span class="muted">Cột xanh: thu · Cột cam: chi</span>
+  </div>
+  {{.Chart}}
+</section>
+
+<div class="grid2">
+  <section class="card">
+    <div class="card-head"><h2>Chi theo nhóm hoạt động</h2><a class="link" href="/activities?year={{.Year}}&sort=amount_desc">tất cả →</a></div>
+    {{if .Cats}}
+      {{range $i, $c := .Cats}}{{if lt $i 10}}
+      <div class="hbar">
+        <span class="hbar-name" title="{{$c.NameVI}}">{{$c.NameVI}}</span>
+        <span class="hbar-track"><span class="hbar-fill" style="width:{{pctOf $c.Amount $.MaxCat}}%"></span></span>
+        <span class="hbar-val">{{vnd $c.Amount}}</span>
+      </div>
+      {{end}}{{end}}
+    {{else}}<p class="muted">Chưa có dữ liệu chi tiết.</p>{{end}}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Chăm lo đoàn viên theo loại</h2><a class="link" href="/activities?year={{.Year}}&gift=1">chi tiết →</a></div>
+    {{if .CareTypes}}
+      {{range .CareTypes}}
+      <div class="hbar">
+        <span class="hbar-name" title="{{.NameVI}}">{{.NameVI}} <small class="muted">({{.ItemCount}})</small></span>
+        <span class="hbar-track"><span class="hbar-fill green" style="width:{{pctOf .Amount $.MaxCare}}%"></span></span>
+        <span class="hbar-val">{{vnd .Amount}}</span>
+      </div>
+      {{end}}
+    {{else}}<p class="muted">Chưa có dữ liệu.</p>{{end}}
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Hoạt động lớn nhất trong năm</h2>
+    <a class="link" href="/activities?year={{.Year}}&sort=amount_desc">xem tất cả →</a>
+  </div>
+  <table class="table tight">
+    <thead><tr><th>Kỳ</th><th>Nội dung</th><th>Nhóm</th><th class="num">Số tiền</th></tr></thead>
+    <tbody>
+    {{range .Top}}
+      <tr>
+        <td class="nowrap"><a href="/monthly/{{.Period}}">{{period .Period}}</a></td>
+        <td><a href="/activities/{{.ID}}">{{.Description}}</a>{{if .Department}} <span class="tag">{{.Department}}</span>{{end}}</td>
+        <td class="muted small">{{.CategoryName}}</td>
+        <td class="num">{{vnd .Amount}}</td>
+      </tr>
+    {{else}}
+      <tr><td colspan="4" class="muted">Chưa có hoạt động.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+
+<div class="grid2">
+  <section class="card">
+    <div class="card-head"><h2>Chi theo sổ</h2></div>
+    {{range .Sections}}
+    <div class="hbar">
+      <span class="hbar-name">{{.Section}} <small class="muted">({{.ItemCount}} dòng)</small></span>
+      <span class="hbar-track"><span class="hbar-fill" style="width:{{pctOf .Amount $.SectionMax}}%"></span></span>
+      <span class="hbar-val">{{vnd .Amount}}</span>
+    </div>
+    {{else}}<p class="muted">Chưa có dữ liệu.</p>{{end}}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Bộ phận được chăm lo nhiều nhất</h2></div>
+    {{if .Depts}}{{range $i, $d := .Depts}}{{if lt $i 10}}
+    <div class="hbar">
+      <span class="hbar-name">{{$d.Department}} <small class="muted">({{$d.ItemCount}})</small></span>
+      <span class="hbar-track"><span class="hbar-fill green" style="width:{{pctOf $d.Amount $.MaxDept}}%"></span></span>
+      <span class="hbar-val">{{vnd $d.Amount}}</span>
+    </div>
+    {{end}}{{end}}{{else}}<p class="muted">Chưa có dữ liệu.</p>{{end}}
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>Diễn biến theo kỳ</h2></div>
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Kỳ</th><th class="num">Thu</th><th class="num">Chi</th><th class="num">Nộp cấp trên</th>
+        <th class="num">Dòng chi tiết</th><th class="num">Số dư cuối kỳ</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {{range .Months}}
+      <tr>
+        <td class="nowrap"><a href="/monthly/{{.Period}}">{{period .Period}}</a></td>
+        <td class="num pos">{{vnd .Revenue}}</td>
+        <td class="num neg">{{vnd .BookExpenditure}}</td>
+        <td class="num muted">{{vnd .Remittance}}</td>
+        <td class="num">{{.TxCount}}{{if not .HasBook}} <span class="tag warn" title="Kỳ này chưa có sổ quỹ, số liệu lấy từ chi tiết">chi tiết</span>{{end}}</td>
+        <td class="num strong">{{vnd .Closing}}</td>
+        <td class="right"><a class="link" href="/monthly/{{.Period}}">sổ tháng →</a></td>
+      </tr>
+    {{else}}
+      <tr><td colspan="7" class="muted">Chưa có kỳ nào. Vào <a href="/import">Nhập sổ</a> để quét các tệp tháng.</td></tr>
+    {{end}}
+    </tbody>
+    {{if .Months}}
+    <tfoot>
+      <tr>
+        <th>Tổng</th>
+        <th class="num">{{vnd .YT.Revenue}}</th>
+        <th class="num">{{vnd .YT.Expenditure}}</th>
+        <th class="num">{{vnd .YT.Remittance}}</th>
+        <th class="num">{{.YT.TxCount}}</th>
+        <th class="num">{{vnd .YT.Closing}}</th>
+        <th></th>
+      </tr>
+    </tfoot>
+    {{end}}
+  </table>
+</section>
+
+{{template "recon" .}}
+
+{{if .Balances}}
+<section class="card">
+  <div class="card-head"><h2>Cơ cấu số dư kỳ gần nhất</h2>
+    <span class="muted">{{if .YT.LastMonth}}{{period .YT.LastMonth}}{{end}}</span></div>
+  <div class="balances">
+    {{range .Balances}}
+      <div class="balance"><span>{{.Label}}</span><strong>{{vnd .Amount}} đ</strong></div>
+    {{end}}
+    <div class="balance total"><span>Số dư cuối kỳ</span><strong>{{vnd .YT.Closing}} đ</strong></div>
+  </div>
+</section>
+{{end}}
+
+<section class="card">
+  <div class="card-head"><h2>Các kỳ đã nhập</h2></div>
+  <table class="table tight">
+    <thead><tr><th>Kỳ</th><th>Tệp nguồn</th><th class="num">Dòng</th><th>Nhập lúc</th><th></th></tr></thead>
+    <tbody>
+    {{range .Periods}}
+      <tr>
+        <td class="nowrap">{{period .Period}}</td>
+        <td class="muted small">{{.SourceFile}}</td>
+        <td class="num">{{.TxCount}}</td>
+        <td class="muted small">{{.ImportedAt}}</td>
+        <td class="right"><a class="link" href="/monthly/{{.Period}}">mở →</a></td>
+      </tr>
+    {{else}}
+      <tr><td colspan="5" class="muted">Chưa có dữ liệu.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}

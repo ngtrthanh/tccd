@@ -1,0 +1,112 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Báo cáo tài chính công đoàn {{.Year}}</h1>
+    <p class="muted">Mẫu “Báo cáo quỹ công đoàn” hợp nhất từ các sổ tháng · Đơn vị tính: VND</p>
+  </div>
+  <div class="actions">
+    <a class="btn ghost" href="/summary.csv?year={{.Year}}">Xuất CSV</a>
+    <button class="btn ghost" onclick="window.print()">In báo cáo</button>
+    <a class="btn" href="/import">Quét sổ tháng</a>
+  </div>
+</div>
+
+{{if .Derived}}
+<div class="flash warn">Các kỳ {{range .Derived}}<code>{{period .}}</code> {{end}}chưa có sổ quỹ, số liệu được tính từ các dòng chi tiết.
+  Ô đánh dấu <strong>·</strong> là số liệu <em>khôi phục</em> — thường gặp ở sổ <code>.xls</code> cũ,
+  nơi các dòng tổng được lưu bằng công thức mà bộ đọc không tính được.</div>
+{{else}}
+<p class="muted small no-print">Ô có dấu <strong>·</strong> = số liệu được khôi phục từ sổ chi tiết
+  (tệp <code>.xls</code> cũ lưu tổng bằng công thức).</p>
+{{end}}
+{{template "recon" .}}
+
+<section class="card flush">
+  <div class="tablewrap">
+  <table class="table bctc">
+    <thead>
+      <tr>
+        <th class="sticky-col">Nội dung</th>
+        {{range .Months}}<th class="num nowrap">{{month .Period}}</th>{{end}}
+        <th class="num nowrap ytd">Lũy kế năm</th>
+      </tr>
+    </thead>
+    <tbody>
+    {{range .Blocks}}
+      <tr class="blockrow"><td class="sticky-col" colspan="{{addi (len $.Months) 2}}">{{.Title}}</td></tr>
+      {{range .Rows}}
+        {{$row := .}}
+        <tr class="{{if $row.Bold}}bold{{end}}{{if eq $row.Block "III"}} totalrow{{end}}">
+          <td class="sticky-col">{{$row.Label}}</td>
+          {{range $.Months}}
+            {{$p := .Period}}
+            <td class="num">{{if index $row.Values $p}}{{if index $row.Derived $p}}<span class="zero">·</span>{{end}}{{vnd (index $row.Values $p)}}{{else}}<span class="zero">–</span>{{end}}</td>
+          {{end}}
+          <td class="num ytd">{{vnd $row.YTD}}</td>
+        </tr>
+      {{end}}
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="card no-print">
+  <div class="card-head"><h2>Đối chiếu sổ chi tiết ↔ sổ quỹ</h2>
+    <span class="muted">Chênh lệch = chi tiết đã nhập − số liệu sổ</span></div>
+  <table class="table tight">
+    <thead><tr><th>Kỳ</th><th>Sổ</th><th class="num">Chi tiết</th><th class="num">Sổ quỹ</th><th class="num">Chênh lệch</th></tr></thead>
+    <tbody>
+    {{range .Reconcile}}
+      {{if ne .Diff 0}}
+      <tr class="bad">
+        <td>{{period .Period}}</td><td>{{.Section}}</td>
+        <td class="num">{{vnd .Detail}}</td><td class="num">{{vnd .Book}}</td>
+        <td class="num strong">{{vndS .Diff}}</td>
+      </tr>
+      {{end}}
+    {{end}}
+      <tr class="okrow"><td colspan="5" class="muted">Các cặp kỳ/sổ không liệt kê là khớp tuyệt đối (chênh lệch = 0).</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<div class="grid2 no-print">
+  <section class="card">
+    <div class="card-head"><h2>Cơ cấu số dư</h2>
+      <span class="muted">{{if .YT.LastMonth}}{{period .YT.LastMonth}}{{end}}</span></div>
+    <div class="balances">
+      {{range .Balances}}<div class="balance"><span>{{.Label}}</span><strong>{{vnd .Amount}} đ</strong></div>{{end}}
+      <div class="balance total"><span>Số dư cuối kỳ</span><strong>{{vnd .YT.Closing}} đ</strong></div>
+    </div>
+  </section>
+
+  {{if .CanWrite}}
+  <section class="card">
+    <div class="card-head"><h2>Sửa số liệu sổ quỹ</h2></div>
+    <p class="muted small">Dùng khi cần điều chỉnh tay một dòng của báo cáo (ví dụ phụ cấp cán bộ CĐ).</p>
+    <form method="post" action="/summary/edit" class="form">
+      <input type="hidden" name="year" value="{{.Year}}">
+      <label>Kỳ
+        <select name="period">
+          {{$root := .}}{{range .Months}}<option value="{{.Period}}">{{period .Period}}</option>{{end}}
+        </select>
+      </label>
+      <label>Dòng báo cáo
+        <select name="line_code">
+          {{range .BookLines}}<option value="{{.Code}}">{{.Label}}</option>{{end}}
+        </select>
+      </label>
+      <label>Số tiền (VND)
+        <input type="text" name="amount" placeholder="1.234.567" required>
+      </label>
+      <button class="btn" type="submit">Cập nhật</button>
+    </form>
+  </section>
+  {{end}}
+</div>
+
+<p class="muted small no-print">
+  Nguồn: {{range .Periods}}{{if .SourceFile}}<code>{{.SourceFile}}</code> {{end}}{{end}}
+</p>
+{{end}}

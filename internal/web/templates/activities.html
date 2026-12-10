@@ -1,0 +1,112 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Sổ hoạt động thu chi</h1>
+    <p class="muted">{{.Total}} dòng · tổng {{vnd .Sum}} đ {{if .Filter.GiftOnly}}· chỉ khoản chăm lo đoàn viên{{end}}</p>
+  </div>
+  <div class="actions">
+    <a class="btn ghost" href="/activities.csv?{{.Query.Encode}}">Xuất CSV</a>
+    {{if .CanWrite}}<a class="btn" href="/activities/new{{if .Filter.Period}}?period={{.Filter.Period}}{{end}}">+ Thêm dòng</a>{{end}}
+  </div>
+</div>
+
+<section class="card">
+  <form class="filters" method="get" action="/activities">
+    <input type="hidden" name="year" value="{{.Year}}">
+    <label>Kỳ
+      <select name="period">
+        <option value="">Tất cả</option>
+        {{range .Periods}}<option value="{{.Period}}" {{if eq .Period $.Filter.Period}}selected{{end}}>{{period .Period}}</option>{{end}}
+      </select>
+    </label>
+    <label>Sổ
+      <select name="section">
+        <option value="">Tất cả</option>
+        {{range .Sections}}<option value="{{.}}" {{if eq . $.Filter.Section}}selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </label>
+    <label>Nhóm hoạt động
+      <select name="category">
+        <option value="">Tất cả</option>
+        {{range .Categories}}<option value="{{.Code}}" {{if eq .Code $.Filter.Category}}selected{{end}}>{{.BookSection}} · {{.NameVI}}</option>{{end}}
+      </select>
+    </label>
+    <label>Bộ phận
+      <select name="dept">
+        <option value="">Tất cả</option>
+        {{range .Departments}}<option value="{{.}}" {{if eq . $.Filter.Department}}selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </label>
+    <label class="grow">Tìm kiếm
+      <input type="search" name="q" value="{{.Filter.Search}}" placeholder="nội dung, ghi chú, bộ phận…">
+    </label>
+    <label>Từ (đ)
+      <input type="text" name="min" value="{{if .Filter.MinAmount}}{{.Filter.MinAmount}}{{end}}" placeholder="0" size="10">
+    </label>
+    <label>Đến (đ)
+      <input type="text" name="max" value="{{if .Filter.MaxAmount}}{{.Filter.MaxAmount}}{{end}}" placeholder="—" size="10">
+    </label>
+    <label>Sắp xếp
+      <select name="sort">
+        <option value="" {{if eq .Sort ""}}selected{{end}}>Kỳ mới nhất</option>
+        <option value="amount_desc" {{if eq .Sort "amount_desc"}}selected{{end}}>Số tiền giảm</option>
+        <option value="amount_asc" {{if eq .Sort "amount_asc"}}selected{{end}}>Số tiền tăng</option>
+        <option value="month_asc" {{if eq .Sort "month_asc"}}selected{{end}}>Kỳ cũ nhất</option>
+        <option value="dept" {{if eq .Sort "dept"}}selected{{end}}>Bộ phận</option>
+        <option value="category" {{if eq .Sort "category"}}selected{{end}}>Nhóm hoạt động</option>
+      </select>
+    </label>
+    <label class="check">
+      <input type="checkbox" name="gift" value="1" {{if .Filter.GiftOnly}}checked{{end}}> Chỉ chăm lo
+    </label>
+    <div class="filter-actions">
+      <button class="btn" type="submit">Lọc</button>
+      <a class="btn ghost" href="/activities?year={{.Year}}">Xoá lọc</a>
+    </div>
+  </form>
+</section>
+
+<section class="card flush">
+  <div class="tablewrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Kỳ</th><th>Sổ</th><th>Nội dung</th><th>Nhóm hoạt động</th>
+        <th>Bộ phận</th><th class="num">Số tiền</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {{range .Rows}}
+      <tr>
+        <td class="nowrap"><a href="/monthly/{{.Period}}">{{period .Period}}</a></td>
+        <td class="muted small nowrap">{{.BookSection}}</td>
+        <td>
+          <a href="/activities/{{.ID}}">{{.Description}}</a>
+          {{if .Note}}<div class="muted small">{{.Note}}</div>{{end}}
+        </td>
+        <td class="muted small">{{.CategoryName}}</td>
+        <td>{{if .Department}}<span class="tag">{{.Department}}</span>{{end}}</td>
+        <td class="num nowrap">
+          <span class="amtbar"><span class="amtbar-fill" style="width:{{pctOf .Amount $.MaxAmount}}%"></span></span>
+          {{vnd .Amount}}
+        </td>
+        <td class="right small">{{if eq .Source "manual"}}<span class="tag warn">nhập tay</span>{{end}}</td>      </tr>
+    {{else}}
+      <tr><td colspan="7" class="muted">Không có dòng nào khớp bộ lọc.</td></tr>
+    {{end}}
+    </tbody>
+    <tfoot>
+      <tr><th colspan="5" class="right">Tổng ({{.Total}} dòng)</th><th class="num">{{vnd .Sum}}</th><th></th></tr>
+    </tfoot>
+  </table>
+  </div>
+</section>
+
+{{if gt .Pages 1}}
+<nav class="pager">
+  {{if gt .Page 1}}<a class="btn ghost" href="{{urlWith .Query "page" (addi .Page -1)}}">← trước</a>{{end}}
+  <span class="muted">Trang {{.Page}} / {{.Pages}}</span>
+  {{if lt .Page .Pages}}<a class="btn ghost" href="{{urlWith .Query "page" (addi .Page 1)}}">sau →</a>{{end}}
+</nav>
+{{end}}
+{{end}}

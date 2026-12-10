@@ -1,0 +1,106 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Sổ tháng {{period .P.Period}}</h1>
+    <p class="muted">
+      Tệp nguồn: <code>{{.P.SourceFile}}</code> · nhập lúc {{.P.ImportedAt}} ·
+      {{.P.TxCount}} dòng chi tiết
+    </p>
+  </div>
+  <div class="actions">
+    {{if .Prev}}<a class="btn ghost" href="/monthly/{{.Prev}}">← {{period .Prev}}</a>{{end}}
+    {{if .Next}}<a class="btn ghost" href="/monthly/{{.Next}}">{{period .Next}} →</a>{{end}}
+    <a class="btn ghost" href="/activities?year={{.P.Year}}&period={{.P.Period}}">Dòng chi tiết</a>
+  </div>
+</div>
+
+<div class="kpis small">
+  <div class="kpi"><span class="kpi-label">Thu trong kỳ</span><span class="kpi-value pos">{{vnd .Revenue}} đ</span></div>
+  <div class="kpi"><span class="kpi-label">Chi trong kỳ</span><span class="kpi-value neg">{{vnd .Expense}} đ</span></div>
+  <div class="kpi"><span class="kpi-label">Nộp cấp trên</span><span class="kpi-value">{{vnd .Remittance}} đ</span></div>
+  <div class="kpi"><span class="kpi-label">Chăm lo đoàn viên</span><span class="kpi-value">{{.GiftCases}} <small>lượt</small></span>
+    <span class="kpi-note">{{vnd .GiftAmount}} đ · {{.Depts}} bộ phận</span></div>
+  <div class="kpi"><span class="kpi-label">Số dư cuối kỳ</span><span class="kpi-value">{{vnd .Closing}} đ</span>
+    <span class="kpi-note">Đầu kỳ {{vnd .Opening}} đ</span></div>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>Sổ quỹ (sheet “Tổng hợp”)</h2></div>
+  {{if .Lines}}
+  <table class="table tight">
+    <thead><tr><th>Nội dung</th><th class="num">Phát sinh trong tháng</th><th class="num">Lũy kế năm</th></tr></thead>
+    <tbody>
+      {{range .Lines}}
+      <tr>
+        <td>{{.Label}}{{if eq .Source "derived"}} <span class="tag warn" title="Dòng tổng trong tệp .xls là công thức — đã khôi phục từ sổ chi tiết">khôi phục</span>{{end}}</td>
+        <td class="num">{{vnd .Amount}}</td>
+        <td class="num muted">{{vnd .AmountYTD}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="muted">Kỳ này chưa có sổ quỹ — số liệu dưới đây lấy từ các dòng chi tiết.</p>
+  {{end}}
+</section>
+
+{{range .Sections}}
+<section class="card">
+  <div class="card-head">
+    <h2>{{.Name}} <span class="muted">({{len .Items}} dòng)</span></h2>
+    <span class="muted">
+      Chi tiết <strong>{{vnd .Detail}}</strong> · Sổ quỹ <strong>{{vnd .Book}}</strong>
+      {{if ne .Diff 0}}<span class="tag bad">lệch {{vndS .Diff}}</span>{{else}}<span class="tag ok">khớp</span>{{end}}
+    </span>
+  </div>
+  {{if .Items}}
+  <table class="table tight">
+    <thead>
+      <tr><th>Nội dung</th><th>Bộ phận</th><th>Nhóm</th><th class="num">Số tiền</th></tr>
+    </thead>
+    <tbody>
+      {{range .Items}}
+      <tr>
+        <td><a href="/activities/{{.ID}}">{{.Description}}</a>{{if .Note}}<div class="muted small">{{.Note}}</div>{{end}}</td>
+        <td>{{if .Department}}<span class="tag">{{.Department}}</span>{{end}}</td>
+        <td class="muted small">{{.CategoryName}}</td>
+        <td class="num nowrap">{{vnd .Amount}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+    <tfoot><tr><th colspan="3" class="right">Tổng</th><th class="num">{{vnd .Detail}}</th></tr></tfoot>
+  </table>
+  {{else}}<p class="muted">Không có dòng nào.</p>{{end}}
+</section>
+{{end}}
+
+<div class="grid2">
+  {{if .Balances}}
+  <section class="card">
+    <div class="card-head"><h2>Số dư cuối kỳ</h2></div>
+    <div class="balances">
+      {{range .Balances}}<div class="balance"><span>{{.Label}}</span><strong>{{vnd .Amount}} đ</strong></div>{{end}}
+    </div>
+  </section>
+  {{end}}
+
+  {{if .Deposits}}
+  <section class="card">
+    <div class="card-head"><h2>Tiết kiệm ghi nhận trong kỳ</h2><a class="link" href="/savings">tất cả →</a></div>
+    <table class="table tight">
+      <thead><tr><th>Ngân hàng</th><th class="num">Số tiền</th><th class="num">Lãi suất</th><th class="num">Lãi</th></tr></thead>
+      <tbody>
+      {{range .Deposits}}
+        <tr>
+          <td>{{.Bank}}{{if .Note}}<div class="muted small">{{.Note}}</div>{{end}}</td>
+          <td class="num">{{vnd .Principal}}</td>
+          <td class="num">{{rate .Rate}}</td>
+          <td class="num">{{num .Interest}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </section>
+  {{end}}
+</div>
+{{end}}

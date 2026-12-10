@@ -1,0 +1,46 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Nhật ký bảo mật</h1>
+    <p class="muted">Đăng nhập, MFA, thay đổi người dùng/quyền, nhập sổ, tắt ứng dụng — 400 sự kiện gần nhất.</p>
+  </div>
+  <div class="actions">
+    <form method="get" action="/audit" class="filters">
+      <label class="grow">Lọc
+        <input type="search" name="q" value="{{.Filter}}" placeholder="người dùng, hành động, chi tiết…">
+      </label>
+      <div class="filter-actions"><button class="btn ghost" type="submit">Lọc</button></div>
+    </form>
+    <a class="btn ghost" href="/users">← Người dùng</a>
+  </div>
+</div>
+
+<section class="card flush">
+  <div class="tablewrap">
+  <table class="table tight">
+    <thead>
+      <tr><th>Thời điểm</th><th>Người dùng</th><th>Vai trò</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th><th>IP</th><th>Kết quả</th></tr>
+    </thead>
+    <tbody>
+    {{range .Entries}}
+      <tr>
+        <td class="small nowrap">{{.At}}</td>
+        <td>{{.Actor}}</td>
+        <td class="small muted">{{.Role}}</td>
+        <td><code>{{.Action}}</code></td>
+        <td class="small">{{.Target}}</td>
+        <td class="small muted">{{.Detail}}</td>
+        <td class="small muted">{{.IP}}</td>
+        <td>{{if eq .Status "ok"}}<span class="tag ok">ok</span>
+            {{else if eq .Status "fail"}}<span class="tag bad">thất bại</span>
+            {{else if eq .Status "blocked"}}<span class="tag warn">bị chặn</span>
+            {{else}}<span class="tag">{{.Status}}</span>{{end}}</td>
+      </tr>
+    {{else}}
+      <tr><td colspan="8" class="muted">Chưa có sự kiện nào.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+</section>
+{{end}}

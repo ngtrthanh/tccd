@@ -1,0 +1,24 @@
+{{define "content"}}
+{{if .Stopped}}
+<section class="card center-card">
+  <div class="big-icon">■</div>
+  <h1>Ứng dụng đã dừng</h1>
+  <p class="muted">Máy chủ cục bộ đã tắt an toàn. Bạn có thể đóng thẻ này.</p>
+  <p class="muted small">Mở lại: nhấp đôi <code>CongDoan-CFC.exe</code> — dữ liệu vẫn được giữ trong
+    <code>{{.DBPath}}</code>.</p>
+</section>
+{{else}}
+<section class="card center-card">
+  <div class="big-icon">⏻</div>
+  <h1>Tắt ứng dụng?</h1>
+  <p class="muted">Máy chủ cục bộ sẽ dừng và mọi thay đổi đã được lưu vào CSDL.</p>
+  <p class="muted small">Dữ liệu: <code>{{.DBPath}}</code></p>
+  <div class="center-actions">
+    <form method="post" action="/quit">
+      <button class="btn danger" type="submit">Tắt ứng dụng</button>
+    </form>
+    <a class="btn ghost" href="/">Quay lại</a>
+  </div>
+</section>
+{{end}}
+{{end}}

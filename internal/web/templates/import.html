@@ -1,0 +1,130 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Nhập / quét sổ tháng</h1>
+    <p class="muted">
+      Quét mọi tệp <code>.xlsx</code> và <code>.xls</code> (Excel 97-2003) trong thư mục bên dưới.
+      Kỳ được nhận diện từ tên tệp (<code>2026-Nov.xlsx</code>, <code>11-2026.xlsx</code>)
+      hoặc từ ô “Tháng …” trong sheet <code>Tổng hợp</code>.
+    </p>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Thư mục sổ tháng</h2>
+    <span class="muted">{{if .LedgersDir}}đang dùng: <code>{{.LedgersDir}}</code>{{end}}</span>
+  </div>
+  {{if .CanWrite}}
+  <form method="post" action="/import/folder" class="filters">
+    <label class="grow">Đường dẫn thư mục
+      <input type="text" name="ledgers_dir" value="{{.LedgersDir}}"
+             placeholder="C:\Users\...\02-BCTAICHINH" required>
+    </label>
+    <div class="filter-actions"><button class="btn ghost" type="submit">Lưu thư mục</button></div>
+  </form>
+  <p class="muted small">Thư mục được lưu vào CSDL và tự dùng ở các lần khởi động sau.</p>
+  {{else}}
+  <p class="muted small">Thư mục hiện tại: <code>{{.LedgersDir}}</code></p>
+  {{end}}
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Quét &amp; nhập</h2></div>
+  {{if .CanWrite}}
+  <form method="post" action="/import/scan" class="filters">
+    <label class="check">
+      <input type="checkbox" name="only_missing" value="1" checked> Chỉ nhập kỳ còn thiếu (bỏ qua kỳ đã có)
+    </label>
+    <div class="filter-actions">
+      <button class="btn" type="submit">Quét &amp; nhập</button>
+    </div>
+  </form>
+  <p class="muted small">
+    Bỏ chọn “chỉ nhập kỳ còn thiếu” để nhập lại và cập nhật số liệu của kỳ đã có (ví dụ sau khi sửa tệp Excel).
+    Khi nhập lại, các dòng <em>nhập tay</em> của kỳ đó sẽ bị thay thế.
+    Tệp <code>.xls</code> được hỗ trợ; nếu tệp lưu các dòng tổng bằng <strong>công thức</strong>, ứng dụng sẽ
+    <strong>khôi phục</strong> các tổng đó từ sổ chi tiết (đánh dấu “khôi phục”). Tệp/báo cáo không phải sổ tháng
+    sẽ được <strong>bỏ qua kèm lý do</strong>.
+  </p>
+  {{else}}
+  <p class="muted">Tài khoản của bạn chỉ được xem dữ liệu — không thể quét/nhập sổ tháng.</p>
+  {{end}}
+</section>
+
+{{if .Scanned}}
+<section class="card">
+  <div class="card-head">
+    <h2>Kết quả quét</h2>
+    <span class="muted">{{.ScannedAt}} · {{.Found}} tệp · {{.Imported}} đã nhập · {{.Skipped}} bỏ qua · {{.Failed}} lỗi</span>
+  </div>
+  <table class="table tight">
+    <thead><tr><th>Tệp</th><th>Kỳ</th><th>Trạng thái</th><th class="num">Dòng</th><th class="num">Sổ quỹ</th><th class="num">Tiết kiệm</th><th>Chi tiết</th><th></th></tr></thead>
+    <tbody>
+    {{range .Results}}
+      <tr class="{{if eq .Status "error"}}bad{{end}}">
+        <td class="small">{{.File}}</td>
+        <td class="nowrap">{{if .Period}}<a href="/monthly/{{.Period}}">{{period .Period}}</a>{{end}}</td>
+        <td>
+          {{if eq .Status "ok"}}<span class="tag ok">đã nhập</span>
+          {{else if eq .Status "skipped"}}<span class="tag">bỏ qua</span>
+          {{else}}<span class="tag bad">lỗi</span>{{end}}
+        </td>
+        <td class="num">{{.TxCount}}</td>
+        <td class="num">{{.Lines}}</td>
+        <td class="num">{{.Deposits}}</td>
+        <td class="small">
+          {{.Message}}
+          {{if .Warnings}}<div class="muted">⚠ {{range .Warnings}}{{.}}; {{end}}</div>{{end}}
+        </td>
+        <td class="right">{{if .Period}}<a class="link" href="/monthly/{{.Period}}">mở →</a>{{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+
+<section class="card">
+  <div class="card-head"><h2>Các kỳ trong CSDL</h2><a class="link" href="/summary?year={{.Year}}">báo cáo tài chính →</a></div>
+  <table class="table tight">
+    <thead><tr><th>Kỳ</th><th>Tệp nguồn</th><th class="num">Dòng</th><th class="num">Thu</th><th class="num">Chi</th><th class="num">Số dư</th><th>Nhập lúc</th></tr></thead>
+    <tbody>
+    {{range .Periods}}
+      <tr>
+        <td class="nowrap"><a href="/monthly/{{.Period}}">{{period .Period}}</a></td>
+        <td class="small muted">{{.SourceFile}}</td>
+        <td class="num">{{.TxCount}}</td>
+        <td class="num">{{vnd .RevenueTotal}}</td>
+        <td class="num">{{vnd .ExpenditureTotal}}</td>
+        <td class="num">{{vnd .ClosingBalance}}</td>
+        <td class="small muted">{{.ImportedAt}}</td>
+      </tr>
+    {{else}}
+      <tr><td colspan="7" class="muted">Chưa có kỳ nào — hãy bấm “Quét &amp; nhập”.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Lịch sử nhập</h2></div>
+  <table class="table tight">
+    <thead><tr><th>Thời điểm</th><th>Tệp</th><th>Kỳ</th><th>Trạng thái</th><th class="num">Dòng</th><th>Thông điệp</th></tr></thead>
+    <tbody>
+    {{range .Logs}}
+      <tr>
+        <td class="nowrap small">{{.ImportedAt}}</td>
+        <td class="small">{{.SourceFile}}</td>
+        <td class="nowrap">{{.Period}}</td>
+        <td>{{if eq .Status "ok"}}<span class="tag ok">ok</span>{{else if eq .Status "skipped"}}<span class="tag">bỏ qua</span>{{else}}<span class="tag bad">{{.Status}}</span>{{end}}</td>
+        <td class="num">{{.TxCount}}</td>
+        <td class="small muted">{{.Message}}</td>
+      </tr>
+    {{else}}
+      <tr><td colspan="6" class="muted">Chưa có lần nhập nào.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}

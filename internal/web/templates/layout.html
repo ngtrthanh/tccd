@@ -1,0 +1,78 @@
+{{define "layout.html"}}<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · Công đoàn CFC</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="logo">CĐ</span>
+    <span class="brand-text">
+      <strong>Công đoàn CFC</strong>
+      <small>Quản lý thu chi &amp; báo cáo tài chính</small>
+    </span>
+  </a>
+
+  {{if not .Anon}}
+  <nav class="mainnav">
+    <a href="/?year={{.Year}}" class="{{if eq .Nav "dashboard"}}active{{end}}">Tổng quan</a>
+    <a href="/summary?year={{.Year}}" class="{{if eq .Nav "summary"}}active{{end}}">Báo cáo tài chính</a>
+    <a href="/monthly" class="{{if eq .Nav "monthly"}}active{{end}}">Sổ tháng</a>
+    <a href="/activities?year={{.Year}}" class="{{if eq .Nav "activities"}}active{{end}}">Hoạt động</a>
+    <a href="/savings" class="{{if eq .Nav "savings"}}active{{end}}">Tiết kiệm</a>
+    <a href="/import" class="{{if eq .Nav "import"}}active{{end}}">Nhập sổ</a>
+    {{if .IsAdmin}}<a href="/users" class="{{if eq .Nav "users"}}active{{end}}">Người dùng</a>
+    <a href="/audit" class="{{if eq .Nav "audit"}}active{{end}}">Nhật ký</a>
+    <a href="/settings" class="{{if eq .Nav "settings"}}active{{end}}">Cài đặt</a>{{end}}
+  </nav>
+  {{end}}
+
+  <div class="userbox">
+    {{if .Anon}}
+      {{if not .NoAuth}}<a class="btn ghost small" href="/login">Đăng nhập</a>{{end}}
+    {{else}}
+      <a class="userchip" href="/profile" title="Tài khoản của tôi">
+        <span class="avatar">{{initial .User.Name}}</span>
+        <span class="userinfo">
+          <strong>{{.User.Name}}</strong>
+          <small>{{.User.RoleLabel}}{{if .User.MFA}} · MFA{{end}}</small>
+        </span>
+      </a>
+      <form method="post" action="/logout"><button class="btn ghost small" type="submit">Đăng xuất</button></form>
+    {{end}}
+  </div>
+
+  {{if not .Anon}}
+  <form class="yearpick" method="get" action="{{if .Path}}{{.Path}}{{else}}/{{end}}">
+    {{range $k, $v := .Query}}{{if ne $k "year"}}{{if ne $k "msg"}}{{if ne $k "err"}}
+      <input type="hidden" name="{{$k}}" value="{{index $v 0}}">
+    {{end}}{{end}}{{end}}{{end}}
+    <label>Năm
+      <select name="year" onchange="this.form.submit()">
+        {{range .Years}}<option value="{{.}}" {{if eq . $.Year}}selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </label>
+  </form>
+  {{end}}
+</header>
+
+{{if .NoAuth}}<div class="wrap"><div class="flash warn">Đang chạy ở chế độ <strong>không xác thực</strong> (-no-auth): chỉ dùng trên máy tin cậy.</div></div>{{end}}
+
+<main class="wrap">
+  {{if .Msg}}<div class="flash ok">{{.Msg}}</div>{{end}}
+  {{if .Err}}<div class="flash err">{{.Err}}</div>{{end}}
+  {{template "content" .}}
+</main>
+
+<footer class="foot">
+  <span>CongDoan-CFC {{.Version}} · Công đoàn Công ty Xi măng Chinfon</span>
+  <span>Phiên cục bộ <a href="http://127.0.0.1:{{.Port}}/">127.0.0.1:{{.Port}}</a>
+    · CSDL <code>{{.DBPath}}</code> · sổ tháng <code>{{.DataDir}}</code></span>
+  <span><a href="/api/summary">API</a> · <a href="/api/report">JSON</a>
+    {{if and .Desktop .IsAdmin}} · <a href="/quit">Tắt ứng dụng</a>{{end}}</span>
+</footer>
+</body>
+</html>{{end}}

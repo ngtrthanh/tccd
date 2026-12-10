@@ -1,0 +1,33 @@
+{{define "content"}}
+<section class="auth-card">
+  <div class="auth-head">
+    <span class="logo lg">CĐ</span>
+    <h1>Đăng nhập</h1>
+    <p class="muted">Quản lý thu chi &amp; báo cáo tài chính công đoàn</p>
+  </div>
+
+  {{if .Bootstrap}}
+  <div class="flash warn small">
+    Lần chạy đầu: mật khẩu quản trị được sinh tự động và lưu trong
+    <code>data\admin-password.txt</code>. Hãy đăng nhập rồi đổi mật khẩu ngay.
+  </div>
+  {{end}}
+
+  <form method="post" action="/login" class="auth-form">
+    <input type="hidden" name="next" value="{{.Next}}">
+    <label>Tên đăng nhập
+      <input type="text" name="username" value="{{.Username}}" autocomplete="username" autofocus required>
+    </label>
+    <label>Mật khẩu
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button class="btn block" type="submit">Đăng nhập</button>
+  </form>
+
+  <p class="muted small auth-foot">
+    Vai trò: <strong>Quản trị</strong> (toàn quyền) · <strong>Kế toán</strong> (nhập/sửa số liệu) ·
+    <strong>Chỉ xem</strong> (tra cứu).
+    {{if .NoAuth}}<br>Ứng dụng đang chạy với <code>-no-auth</code>.{{end}}
+  </p>
+</section>
+{{end}}

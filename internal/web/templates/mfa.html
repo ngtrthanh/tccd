@@ -1,0 +1,24 @@
+{{define "content"}}
+<section class="auth-card">
+  <div class="auth-head">
+    <span class="logo lg">2FA</span>
+    <h1>Xác thực 2 lớp</h1>
+    <p class="muted">Tài khoản <strong>{{.Username}}</strong> yêu cầu mã từ ứng dụng xác thực.</p>
+  </div>
+
+  <form method="post" action="/login/mfa" class="auth-form">
+    <input type="hidden" name="next" value="{{.Next}}">
+    <label>Mã 6 chữ số (hoặc mã dự phòng)
+      <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code"
+             placeholder="123456" class="code-input" autofocus required>
+    </label>
+    <button class="btn block" type="submit">Xác nhận</button>
+  </form>
+
+  <p class="muted small auth-foot">
+    Mở Google Authenticator / Microsoft Authenticator / 1Password để lấy mã.
+    Nếu mất thiết bị, dùng một <strong>mã dự phòng</strong> (mỗi mã chỉ dùng một lần).
+    <br><a href="/login">← quay lại đăng nhập</a>
+  </p>
+</section>
+{{end}}

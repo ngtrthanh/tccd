@@ -1,0 +1,72 @@
+name: Go Windows x64 (app build)
+
+on:
+  push:
+    paths:
+      - 'cmd/**'
+      - 'internal/**'
+      - 'go.mod'
+      - 'go.sum'
+      - 'build.ps1'
+      - '.github/workflows/go-win-build.yml'
+  pull_request:
+    paths:
+      - 'cmd/**'
+      - 'internal/**'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/go-win-build.yml'
+  workflow_dispatch:
+
+jobs:
+  windows-binary:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: app/go.mod
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build CongDoan-CFC.exe (windowsgui, no console window)
+        env:
+          CGO_ENABLED: '0'
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          go build -tags desktop -trimpath \
+            -ldflags "-s -w -H=windowsgui" \
+            -o dist/CongDoan-CFC.exe ./cmd/congdoan
+
+      - name: Build congdoan-cli.exe (console)
+        env:
+          CGO_ENABLED: '0'
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          go build -trimpath -ldflags "-s -w" \
+            -o dist/congdoan-cli.exe ./cmd/congdoan
+
+      - name: Smoke-test the binaries
+        run: |
+          file dist/CongDoan-CFC.exe dist/congdoan-cli.exe
+          python3 - <<'PY'
+          import struct
+          for name in ("dist/CongDoan-CFC.exe", "dist/congdoan-cli.exe"):
+              data = open(name, "rb").read()
+              pe = struct.unpack_from("<I", data, 0x3C)[0]
+              subsystem = struct.unpack_from("<H", data, pe + 0x5C)[0]
+              label = {2: "WINDOWS_GUI", 3: "WINDOWS_CUI"}.get(subsystem, subsystem)
+              print(f"{name}: subsystem={label}")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CongDoan-CFC-Windows10-x64
+          path: app/dist/*.exe

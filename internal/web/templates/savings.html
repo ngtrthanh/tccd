@@ -1,0 +1,55 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Tiết kiệm &amp; lãi</h1>
+    <p class="muted">Sổ chi tiết tiền gửi có kỳ hạn (sheet “Tiết kiệm” của các sổ tháng)</p>
+  </div>
+  <div class="actions">
+    <a class="btn ghost" href="/savings">Tất cả các năm</a>
+    {{range .Years}}{{if ne . $.Year}}<a class="btn ghost" href="/savings?y={{.}}">Năm {{.}}</a>{{end}}{{end}}  </div>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>Tổng hợp</h2></div>
+  <div class="kpis small">
+    <div class="kpi"><span class="kpi-label">Số dòng lãi</span><span class="kpi-value">{{.Rows}}</span></div>
+    <div class="kpi"><span class="kpi-label">Tổng lãi ghi nhận</span><span class="kpi-value">{{num .TotalInterest}} đ</span></div>
+    <div class="kpi"><span class="kpi-label">Gốc lớn nhất</span><span class="kpi-value">{{vnd .TotalPrincipal}} đ</span></div>
+  </div>
+  <p class="muted small">Lãi trên sổ tiết kiệm chỉ là một phần của khoản “Lãi ngân hàng” trong sổ quỹ; phần còn lại là lãi tài khoản không kỳ hạn.</p>
+</section>
+
+{{range .Blocks}}
+<section class="card">
+  <div class="card-head">
+    <h2>{{if .Year}}Năm {{.Year}}{{else}}Không rõ năm{{end}}</h2>
+    <span class="muted">{{len .Rows}} kỳ hạn · lãi {{num .Interest}} đ</span>
+  </div>
+  <table class="table tight">
+    <thead>
+      <tr>
+        <th>Ngân hàng</th><th class="num">Số tiền gửi</th><th class="num">Lãi suất</th>
+        <th>Từ ngày</th><th>Đến ngày</th><th class="num">Số ngày</th><th class="num">Tiền lãi</th><th>Ghi chú</th>
+      </tr>
+    </thead>
+    <tbody>
+    {{range .Rows}}
+      <tr>
+        <td>{{if .Bank}}{{.Bank}}{{else}}—{{end}}</td>
+        <td class="num">{{vnd .Principal}}</td>
+        <td class="num">{{rate .Rate}}</td>
+        <td class="nowrap">{{.FromDate}}</td>
+        <td class="nowrap">{{.ToDate}}</td>
+        <td class="num">{{.Days}}</td>
+        <td class="num">{{num .Interest}}</td>
+        <td class="muted small">{{.Note}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+    <tfoot><tr><th colspan="6" class="right">Tổng lãi</th><th class="num">{{num .Interest}}</th><th></th></tr></tfoot>
+  </table>
+</section>
+{{else}}
+<section class="card"><p class="muted">Chưa có dữ liệu tiết kiệm.</p></section>
+{{end}}
+{{end}}

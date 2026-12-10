@@ -1,0 +1,53 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Thêm dòng thu chi</h1>
+    <p class="muted">Dùng cho các khoản phát sinh ngoài sổ tháng, hoặc bổ sung trước khi có tệp Excel.</p>
+  </div>
+  <div class="actions"><a class="btn ghost" href="/activities?year={{.Year}}">← Sổ hoạt động</a></div>
+</div>
+
+<section class="card">
+  <form method="post" action="/activities" class="form wide">
+    <label>Kỳ
+      <select name="period" required>
+        {{$sel := .Tx.Period}}
+        {{range .Periods}}<option value="{{.Period}}" {{if eq .Period $sel}}selected{{end}}>{{period .Period}}</option>{{end}}
+      </select>
+    </label>
+    <label>Sổ
+      <select name="book_section">
+        {{$sec := .Tx.BookSection}}
+        <option value="Thăm hỏi" {{if eq $sec "Thăm hỏi"}}selected{{end}}>Thăm hỏi (chăm lo đoàn viên)</option>
+        <option value="HĐ phong trào" {{if eq $sec "HĐ phong trào"}}selected{{end}}>HĐ phong trào</option>
+        <option value="Hành chính" {{if eq $sec "Hành chính"}}selected{{end}}>Hành chính</option>
+        <option value="Chi khác" {{if eq $sec "Chi khác"}}selected{{end}}>Chi khác</option>
+      </select>
+    </label>
+    <label>Nhóm hoạt động
+      <select name="category">
+        <option value="">— tự động theo nội dung —</option>
+        {{range .Categories}}<option value="{{.Code}}">{{.BookSection}} · {{.NameVI}}</option>{{end}}
+      </select>
+    </label>
+    <label class="grow">Nội dung <span class="req">*</span>
+      <input type="text" name="description" required placeholder="Ví dụ: Chi quà 8/3 cho nữ đoàn viên">
+    </label>
+    <label>Bộ phận / Tổ CĐ
+      <input type="text" name="department" placeholder="Mỏ, Lò, Đóng bao…">
+    </label>
+    <label>Số tiền (VND) <span class="req">*</span>
+      <input type="text" name="amount" required placeholder="1.500.000">
+    </label>
+    <label class="grow">Ghi chú
+      <input type="text" name="note">
+    </label>
+    <div class="form-actions">
+      <button class="btn" type="submit">Lưu dòng hoạt động</button>
+      <a class="btn ghost" href="/activities?year={{.Year}}">Huỷ</a>
+    </div>
+  </form>
+</section>
+
+<p class="muted small">Kỳ phải có trong danh sách. Nếu chưa có, hãy quét sổ tháng trước ở mục <a href="/import">Nhập sổ</a>.</p>
+{{end}}

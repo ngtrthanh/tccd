@@ -1,0 +1,33 @@
+# build artefacts
+dist/
+congdoan.exe
+congdoan
+*.exe
+*.exe~
+*.test
+*~
+
+# local data — never commit (SQLite DB contains accounts + JWT signing key)
+data/
+reports/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+*.log
+*.log.*
+.last-port
+admin-password.txt
+
+# monthly ledgers (real financial data) — only the placeholder stays
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+ledgers/*
+!ledgers/README.txt
+
+# local settings
+.env
+.vscode/
+.idea/

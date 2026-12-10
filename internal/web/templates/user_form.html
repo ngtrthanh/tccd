@@ -1,0 +1,87 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>{{if .IsNew}}Thêm người dùng{{else}}Sửa: {{.Account.Username}}{{end}}</h1>
+    <p class="muted">
+      {{if .IsNew}}Tài khoản mới dùng mật khẩu do bạn đặt.{{else}}
+      Vai trò hiện tại: <strong>{{if eq .Account.Role "admin"}}Quản trị{{else if eq .Account.Role "accountant"}}Kế toán{{else}}Chỉ xem{{end}}</strong>
+      {{if .Account.MFAEnabled}}· MFA đang bật{{else}}· MFA đang tắt{{end}}{{end}}
+    </p>
+  </div>
+  <div class="actions"><a class="btn ghost" href="/users">← Danh sách</a></div>
+</div>
+
+{{if .Error}}<div class="flash err">{{.Error}}</div>{{end}}
+
+<form method="post" action="{{if .IsNew}}/users{{else}}/users/{{.Account.ID}}{{end}}" class="card">
+  <div class="form wide">
+    {{if .IsNew}}
+    <label>Tên đăng nhập <span class="req">*</span>
+      <input type="text" name="username" value="{{.Account.Username}}" required
+             pattern="[A-Za-z0-9._\-]{3,32}" title="3–32 ký tự: chữ, số, . _ -">
+    </label>
+    {{else}}
+    <label>Tên đăng nhập
+      <input type="text" value="{{.Account.Username}}" disabled>
+    </label>
+    {{end}}
+    <label class="grow">Tên hiển thị <span class="req">*</span>
+      <input type="text" name="display_name" value="{{.Account.DisplayName}}" required>
+    </label>
+    <label>Vai trò
+      <select name="role">
+        {{range .Roles}}<option value="{{.Value}}" {{if eq .Value $.Account.Role}}selected{{end}}>
+          {{.Label}} — {{.Hint}}
+        </option>{{end}}
+      </select>
+    </label>
+    <label>{{if .IsNew}}Mật khẩu (≥ 8 ký tự){{else}}Đặt mật khẩu mới (để trống nếu giữ nguyên){{end}}
+      <input type="password" name="{{if .IsNew}}password{{else}}new_password{{end}}"
+             autocomplete="new-password" {{if .IsNew}}required{{end}} minlength="8">
+    </label>
+  </div>
+
+  {{if not .IsNew}}
+  <div class="form wide" style="margin-top:14px">
+    <label class="check">
+      <input type="checkbox" name="disabled" value="1" {{if .Account.Disabled}}checked{{end}}> Khoá tài khoản (không cho đăng nhập)
+    </label>
+    <label class="check">
+      <input type="checkbox" name="revoke_sessions" value="1"> Kết thúc mọi phiên đăng nhập hiện tại
+    </label>
+    {{if .Account.MFAEnabled}}
+    <label class="check">
+      <input type="checkbox" name="reset_mfa" value="1"> Đặt lại MFA (xoá khoá + mã dự phòng)
+    </label>
+    {{end}}
+  </div>
+  {{end}}
+
+  <div class="form-actions" style="margin-top:16px">
+    <button class="btn" type="submit">{{if .IsNew}}Tạo tài khoản{{else}}Lưu thay đổi{{end}}</button>
+    <a class="btn ghost" href="/users">Huỷ</a>
+  </div>
+</form>
+
+{{if not .IsNew}}
+<section class="card">
+  <div class="card-head"><h2>Thông tin</h2></div>
+  <dl class="kv">
+    <dt>Mã</dt><dd>#{{.Account.ID}}</dd>
+    <dt>Tạo lúc</dt><dd>{{.Account.CreatedAt}}</dd>
+    <dt>Cập nhật</dt><dd>{{if .Account.UpdatedAt}}{{.Account.UpdatedAt}}{{else}}—{{end}}</dd>
+    <dt>Đăng nhập gần nhất</dt><dd>{{if .Account.LastLoginAt}}{{.Account.LastLoginAt}}{{else}}—{{end}}</dd>
+    <dt>MFA</dt><dd>{{if .Account.MFAEnabled}}đang bật{{else}}chưa bật{{end}}</dd>
+  </dl>
+
+  {{if .SelfEdit}}
+  <p class="muted small">Bạn đang sửa tài khoản của chính mình: không thể tự hạ quyền hoặc tự khoá.</p>
+  {{else}}
+  <form method="post" action="/users/{{.Account.ID}}/delete"
+        onsubmit="return confirm('Xoá vĩnh viễn tài khoản {{.Account.Username}}?');">
+    <button class="btn danger" type="submit">Xoá tài khoản</button>
+  </form>
+  {{end}}
+</section>
+{{end}}
+{{end}}

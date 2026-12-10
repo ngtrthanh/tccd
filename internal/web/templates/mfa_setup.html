@@ -1,0 +1,64 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Xác thực 2 lớp (TOTP)</h1>
+    <p class="muted">Dùng Google Authenticator, Microsoft Authenticator, 1Password hoặc Authy.</p>
+  </div>
+  <div class="actions"><a class="btn ghost" href="/profile">← Tài khoản</a></div>
+</div>
+
+{{if .RecoveryCodes}}
+<section class="card">
+  <div class="card-head"><h2>Đã bật MFA — lưu ngay mã dự phòng</h2><span class="tag ok">chỉ hiển thị một lần</span></div>
+  <p class="muted">Mỗi mã dùng được một lần nếu bạn mất thiết bị. In ra hoặc lưu vào nơi an toàn.</p>
+  <div class="codes">
+    {{range .RecoveryCodes}}<code>{{.}}</code>{{end}}
+  </div>
+  <p><button class="btn ghost" onclick="window.print()">In mã dự phòng</button>
+     <a class="btn" href="/profile">Tôi đã lưu →</a></p>
+</section>
+
+{{else if .Enabled}}
+<section class="card">
+  <div class="card-head"><h2>MFA đang bật</h2><span class="tag ok">{{.RecoveryLeft}} mã dự phòng</span></div>
+  <p class="muted">Để tắt MFA, nhập mật khẩu và mã hiện tại của ứng dụng xác thực.</p>
+  <form method="post" action="/profile/mfa/disable" class="form">
+    <label>Mật khẩu hiện tại
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <label>Mã 6 số hoặc mã dự phòng
+      <input type="text" name="code" inputmode="numeric" required>
+    </label>
+    <div class="form-actions"><button class="btn danger" type="submit">Tắt MFA</button></div>
+  </form>
+</section>
+
+{{else if .Confirming}}
+<section class="card">
+  <div class="card-head"><h2>Bước 2 — quét mã và xác nhận</h2></div>
+  <div class="mfa-setup">
+    {{if .QR}}<img class="qr" src="{{.QR}}" alt="Mã QR TOTP" width="220" height="220">{{end}}
+    <div>
+      <p>Quét mã QR bằng ứng dụng xác thực, hoặc nhập khoá thủ công:</p>
+      <p class="secret"><code>{{.Secret}}</code></p>
+      <p class="muted small">Thuật toán TOTP · 6 chữ số · 30 giây · SHA1 ({{.OtpURL}})</p>
+      <form method="post" action="/profile/mfa/confirm" class="form">
+        <label>Nhập mã 6 số vừa hiện trên ứng dụng
+          <input type="text" name="code" inputmode="numeric" class="code-input" autofocus required>
+        </label>
+        <div class="form-actions"><button class="btn" type="submit">Xác nhận &amp; bật MFA</button></div>
+      </form>
+    </div>
+  </div>
+</section>
+
+{{else}}
+<section class="card">
+  <div class="card-head"><h2>Bước 1 — bắt đầu thiết lập</h2></div>
+  <p>Ứng dụng sẽ tạo một khoá bí mật riêng cho tài khoản của bạn kèm 10 mã dự phòng.</p>
+  <form method="post" action="/profile/mfa/start">
+    <button class="btn" type="submit">Tạo khoá &amp; hiện mã QR</button>
+  </form>
+</section>
+{{end}}
+{{end}}

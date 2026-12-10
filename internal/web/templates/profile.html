@@ -1,0 +1,76 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Tài khoản của tôi</h1>
+    <p class="muted">{{.Account.Username}} · vai trò <strong>{{.User.RoleLabel}}</strong>
+      {{if .User.MFA}}· <span class="tag ok">MFA đang bật</span>{{else}}· <span class="tag warn">chưa bật MFA</span>{{end}}</p>
+  </div>
+  <div class="actions">
+    <a class="btn ghost" href="/">← Về tổng quan</a>
+    <form method="post" action="/logout"><button class="btn ghost" type="submit">Đăng xuất</button></form>
+  </div>
+</div>
+
+{{if .MustReset}}
+<div class="flash warn">
+  <strong>Bạn đang dùng mật khẩu được cấp tự động.</strong>
+  Hãy đổi mật khẩu trước khi tiếp tục sử dụng ứng dụng.
+</div>
+{{end}}
+{{if .JustChanged}}<div class="flash ok">Đã đổi mật khẩu.</div>{{end}}
+{{if and .MFARequired (not .Account.MFAEnabled)}}
+<div class="flash warn">Ứng dụng yêu cầu MFA: bạn cần thiết lập trước khi sử dụng.</div>
+{{end}}
+
+<div class="grid2">
+  <section class="card">
+    <div class="card-head"><h2>Đổi mật khẩu</h2></div>
+    <form method="post" action="/profile/password" class="form">
+      <label class="grow">Mật khẩu hiện tại
+        <input type="password" name="current" autocomplete="current-password" {{if not .MustReset}}required{{end}}>
+      </label>
+      <label class="grow">Mật khẩu mới (≥ 8 ký tự)
+        <input type="password" name="new_password" autocomplete="new-password" required minlength="8">
+      </label>
+      <label class="grow">Nhập lại mật khẩu mới
+        <input type="password" name="confirm" autocomplete="new-password" required minlength="8">
+      </label>
+      <div class="form-actions"><button class="btn" type="submit">Đổi mật khẩu</button></div>
+    </form>
+    <p class="muted small">Đổi mật khẩu sẽ kết thúc mọi phiên đăng nhập khác.</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Xác thực 2 lớp (MFA)</h2>
+      {{if .Account.MFAEnabled}}<span class="tag ok">đang bật</span>{{else}}<span class="tag">đang tắt</span>{{end}}
+    </div>
+    {{if .Account.MFAEnabled}}
+      <p>Đang dùng ứng dụng xác thực (TOTP). Còn <strong>{{.RecoveryLeft}}</strong> mã dự phòng.</p>
+      <p class="muted small">Mã dự phòng chỉ hiển thị một lần khi tạo; nếu đã dùng hết, hãy tắt rồi bật lại MFA để nhận bộ mã mới.</p>
+      <a class="btn ghost" href="/profile/mfa">Quản lý MFA</a>
+    {{else}}
+      <p>Bật MFA để bảo vệ tài khoản bằng mã 6 số sinh trên điện thoại.</p>
+      <ul class="muted small">
+        <li>Cài Google Authenticator / Microsoft Authenticator / 1Password…</li>
+        <li>Quét mã QR, nhập mã 6 số để xác nhận</li>
+        <li>Nhận 10 mã dự phòng dùng khi mất thiết bị</li>
+      </ul>
+      <form method="post" action="/profile/mfa/start">
+        <button class="btn" type="submit">Thiết lập MFA</button>
+      </form>
+    {{end}}
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>Thông tin tài khoản</h2></div>
+  <dl class="kv">
+    <dt>Tên đăng nhập</dt><dd>{{.Account.Username}}</dd>
+    <dt>Tên hiển thị</dt><dd>{{.Account.DisplayName}}</dd>
+    <dt>Vai trò</dt><dd>{{.User.RoleLabel}} <span class="muted small">({{.Account.Role}})</span></dd>
+    <dt>Quyền sửa dữ liệu</dt><dd>{{if .CanWrite}}Có{{else}}Không (chỉ xem){{end}}</dd>
+    <dt>Đăng nhập gần nhất</dt><dd>{{if .Account.LastLoginAt}}{{.Account.LastLoginAt}}{{else}}—{{end}}</dd>
+    <dt>Cập nhật lúc</dt><dd>{{if .Account.UpdatedAt}}{{.Account.UpdatedAt}}{{else}}—{{end}}</dd>
+  </dl>
+</section>
+{{end}}

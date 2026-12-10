@@ -1,0 +1,80 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>{{.Tx.Description}}</h1>
+    <p class="muted">
+      <a href="/monthly/{{.Tx.Period}}">{{period .Tx.Period}}</a> · {{.Tx.BookSection}} ·
+      {{.Tx.CategoryName}}{{if .Tx.Department}} · <span class="tag">{{.Tx.Department}}</span>{{end}}
+      {{if eq .Tx.Source "manual"}}· <span class="tag warn">nhập tay</span>{{else}}· <span class="tag">nhập từ sổ tháng</span>{{end}}
+    </p>
+  </div>
+  <div class="actions">
+    <span class="big-amount">{{vnd .Tx.Amount}} đ</span>
+  </div>
+</div>
+
+<div class="grid2">
+  {{if .CanWrite}}
+  <section class="card">
+    <div class="card-head"><h2>Sửa dòng hoạt động</h2></div>
+    <form method="post" action="/activities/{{.Tx.ID}}" class="form">
+      <label>Kỳ
+        <select name="period">
+          {{range .Periods}}<option value="{{.Period}}" {{if eq .Period $.Tx.Period}}selected{{end}}>{{period .Period}}</option>{{end}}
+        </select>
+      </label>
+      <label>Sổ
+        <select name="book_section">
+          {{range .Sections}}<option value="{{.}}" {{if eq . $.Tx.BookSection}}selected{{end}}>{{.}}</option>{{end}}
+        </select>
+      </label>
+      <label>Nhóm hoạt động
+        <select name="category">
+          {{range .Categories}}<option value="{{.Code}}" {{if eq .Code $.Tx.CategoryCode}}selected{{end}}>{{.BookSection}} · {{.NameVI}}</option>{{end}}
+        </select>
+      </label>
+      <label class="grow">Nội dung
+        <input type="text" name="description" value="{{.Tx.Description}}" required>
+      </label>
+      <label>Bộ phận / Tổ CĐ
+        <input type="text" name="department" value="{{.Tx.Department}}">
+      </label>
+      <label>Số tiền (VND)
+        <input type="text" name="amount" value="{{.Tx.Amount}}" required>
+      </label>
+      <label class="grow">Ghi chú
+        <input type="text" name="note" value="{{.Tx.Note}}">
+      </label>
+      <button class="btn" type="submit">Lưu thay đổi</button>
+    </form>
+  </section>
+  {{else}}
+  <section class="card">
+    <div class="card-head"><h2>Chế độ chỉ xem</h2></div>
+    <p class="muted">Tài khoản của bạn không được sửa dữ liệu thu chi. Liên hệ quản trị viên nếu cần quyền kế toán.</p>
+  </section>
+  {{end}}
+
+  <section class="card">
+    <div class="card-head"><h2>Thông tin</h2></div>
+    <dl class="kv">
+      <dt>Mã dòng</dt><dd>#{{.Tx.ID}}</dd>
+      <dt>Kỳ</dt><dd>{{period .Tx.Period}}</dd>
+      <dt>Sổ</dt><dd>{{.Tx.BookSection}}</dd>
+      <dt>Nhóm</dt><dd>{{.Tx.CategoryName}}</dd>
+      <dt>Bộ phận</dt><dd>{{if .Tx.Department}}{{.Tx.Department}}{{else}}—{{end}}</dd>
+      <dt>Số tiền</dt><dd>{{vnd .Tx.Amount}} đ</dd>
+      <dt>Ghi chú</dt><dd>{{if .Tx.Note}}{{.Tx.Note}}{{else}}—{{end}}</dd>
+      <dt>Nguồn</dt><dd>{{if eq .Tx.Source "manual"}}Nhập tay trong ứng dụng{{else}}Tệp sổ tháng{{if .Tx.SourceRow}} (dòng {{.Tx.SourceRow}}){{end}}{{end}}</dd>
+    </dl>
+    <p class="muted small">Lưu ý: dòng nhập từ sổ tháng sẽ bị thay thế khi quét lại kỳ {{period .Tx.Period}}.</p>
+    {{if .CanWrite}}
+    <form method="post" action="/activities/{{.Tx.ID}}/delete" onsubmit="return confirm('Xoá dòng hoạt động này?');">
+      <button class="btn danger" type="submit">Xoá dòng</button>
+    </form>
+    {{end}}
+  </section>
+</div>
+
+<p><a class="link" href="/activities?year={{.Tx.Year}}">← về sổ hoạt động</a></p>
+{{end}}

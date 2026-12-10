@@ -1,0 +1,95 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Cài đặt bảo mật &amp; mạng</h1>
+    <p class="muted">Danh sách IP được phép truy cập ứng dụng (whitelist) · cấu hình lưu trong CSDL</p>
+  </div>
+  <div class="actions">
+    <a class="btn ghost" href="/audit">Nhật ký bảo mật</a>
+    <a class="btn ghost" href="/users">Người dùng</a>
+  </div>
+</div>
+
+<div class="grid2">
+  <section class="card">
+    <div class="card-head"><h2>Kết nối hiện tại</h2></div>
+    <dl class="kv">
+      <dt>IP của bạn</dt><dd><code>{{.ClientIP}}</code></dd>
+      <dt>Được phép?</dt>
+      <dd>
+        {{if .Enabled}}
+          {{if .Matched}}<span class="tag ok">khớp quy tắc {{.Matched}}</span>
+          {{else if eq .ClientIP "127.0.0.1"}}<span class="tag ok">máy cục bộ (luôn được phép)</span>
+          {{else if eq .ClientIP "::1"}}<span class="tag ok">máy cục bộ (luôn được phép)</span>
+          {{else}}<span class="tag bad">không khớp — sẽ bị chặn</span>{{end}}
+        {{else}}<span class="tag">đang tắt kiểm tra</span>{{end}}
+      </dd>
+      <dt>Đang lắng nghe</dt><dd><code>{{if .Bind}}{{.Bind}}{{else}}127.0.0.1{{end}}</code></dd>
+      <dt>Địa chỉ LAN</dt>
+      <dd>
+        {{if .LanURLs}}{{range .LanURLs}}<code>{{.}}</code> {{end}}{{else}}<span class="muted">không có</span>{{end}}
+      </dd>
+      <dt>Phiên</dt>
+      <dd>JWT 8 giờ · MFA {{if .User.MFA}}đang bật{{else}}chưa bật{{end}}{{if .RequireMFA}} · <span class="tag warn">bắt buộc toàn bộ</span>{{end}}</dd>
+      <dt>Xác thực</dt>
+      <dd>{{if .AuthOff}}<span class="tag bad">đang TẮT (-no-auth)</span>{{else}}<span class="tag ok">đang bật</span>{{end}}</dd>
+    </dl>
+    {{if .LanURLs}}
+    <p class="muted small">
+      Để máy khác trong LAN truy cập, chạy lại ứng dụng với <code>-bind 0.0.0.0</code>
+      (mặc định chỉ mở trên 127.0.0.1), rồi thêm dải mạng của họ vào danh sách dưới đây.
+    </p>
+    {{end}}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Cách hoạt động</h2></div>
+    <ul class="muted small">
+      <li>Mỗi mục là một <strong>địa chỉ IP</strong> (<code>192.168.1.20</code>) hoặc <strong>dải CIDR</strong>
+        (<code>192.168.1.0/24</code>), mỗi dòng một mục; dòng bắt đầu bằng <code>#</code> là ghi chú.</li>
+      <li><strong>Máy cục bộ</strong> (<code>127.0.0.1</code>, <code>::1</code>) luôn được phép — tránh tự khoá mình ra ngoài.</li>
+      <li>Danh sách <strong>rỗng</strong> hoặc đang <strong>tắt</strong> ⇒ mọi IP đều truy cập được.</li>
+      <li><code>X-Forwarded-For</code> bị bỏ qua (không tin header do client gửi) — nếu đặt sau reverse proxy,
+        mọi request sẽ có IP là <code>127.0.0.1</code> và whitelist sẽ không phân biệt được.</li>
+      <li>IP bị chặn nhận trang 403 và được ghi vào nhật ký ứng dụng.</li>
+      <li>Cứu hộ khi tự khoá: trên máy chủ chạy
+        <code>congdoan-cli.exe allowlist -disable</code> hoặc <code>-add &lt;ip&gt;</code>.</li>
+    </ul>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Danh sách IP được phép</h2>
+    <span class="muted">{{.RuleCount}} mục{{if .Enabled}} · đang bật{{else}} · đang tắt{{end}}</span>
+  </div>
+  <form method="post" action="/settings" class="form wide">
+    <label class="check" style="flex-basis:100%">
+      <input type="checkbox" name="enabled" value="1" {{if .Enabled}}checked{{end}}>
+      Bật kiểm tra IP (chặn mọi IP không nằm trong danh sách)
+    </label>
+    <label class="grow" style="flex-basis:100%">IP / dải mạng được phép (mỗi dòng một mục)
+      <textarea name="allowlist" rows="8" spellcheck="false"
+                placeholder="127.0.0.1&#10;192.168.1.0/24&#10;# máy kế toán&#10;192.168.1.55">{{.RulesRaw}}</textarea>
+    </label>
+    <p class="muted small" style="flex-basis:100%">
+      {{if .Suggested}}Gợi ý cho mạng của bạn: <code>{{.Suggested}}</code>
+        (bấm để thêm vào danh sách).{{end}}
+    </p>
+    <div class="form-actions">
+      <button class="btn" type="submit">Lưu danh sách</button>
+      <a class="btn ghost" href="/settings">Hoàn tác</a>
+    </div>
+  </form>
+  {{if .Invalid}}
+  <div class="flash err small">Mục không hợp lệ: {{range .Invalid}}<code>{{.}}</code> {{end}}</div>
+  {{end}}
+</section>
+
+{{if .Rules}}
+<section class="card">
+  <div class="card-head"><h2>Quy tắc đang áp dụng</h2></div>
+  <div class="codes">{{range .Rules}}<code>{{.}}</code>{{end}}</div>
+</section>
+{{end}}
+{{end}}

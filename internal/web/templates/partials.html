@@ -1,0 +1,47 @@
+{{/* shared partials */}}
+
+{{define "kpi"}}
+<div class="kpis">
+  <div class="kpi">
+    <span class="kpi-label">Tổng thu</span>
+    <span class="kpi-value">{{vnd .Revenue}} đ</span>
+    <span class="kpi-note">Kinh phí {{vnd .KinhPhi}} · Đoàn phí {{vnd .DoanPhi}}</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Tổng chi</span>
+    <span class="kpi-value">{{vnd .Expenditure}} đ</span>
+    <span class="kpi-note">Nộp cấp trên {{vnd .Remittance}} đ</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Số dư cuối kỳ</span>
+    <span class="kpi-value">{{vnd .Closing}} đ</span>
+    <span class="kpi-note">Đầu kỳ {{vnd .Opening}} đ</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Chăm lo đoàn viên</span>
+    <span class="kpi-value">{{.CareCases}} <small>lượt</small></span>
+    <span class="kpi-note">{{vnd .CareAmount}} đ · {{.Departments}} bộ phận</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Dòng hoạt động</span>
+    <span class="kpi-value">{{.TxCount}}</span>
+    <span class="kpi-note">{{.Months}} kỳ đã nhập</span>
+  </div>
+</div>
+{{end}}
+
+{{define "hbar"}}
+<div class="hbar">
+  <span class="hbar-name" title="{{.Name}}">{{.Name}}</span>
+  <span class="hbar-track"><span class="hbar-fill" style="width:{{.Pct}}%"></span></span>
+  <span class="hbar-val">{{vnd .Value}}</span>
+</div>
+{{end}}
+
+{{define "recon"}}
+{{if gt .BadRecon 0}}
+<div class="flash warn">Có {{.BadRecon}} cặp (kỳ/khoản mục) lệch giữa sổ chi tiết và sổ quỹ — xem bảng đối chiếu.</div>
+{{else}}
+<div class="flash ok small">Đối chiếu khớp: số liệu chi tiết trùng sổ quỹ ở tất cả các kỳ.</div>
+{{end}}
+{{end}}

@@ -1,0 +1,36 @@
+# CongDoan-CFC — single-container deployment
+#
+#   docker compose up -d --build
+#   docker compose logs -f
+#   docker compose down
+#
+# Dữ liệu (SQLite + log) nằm trong volume `congdoan-data`.
+# Sổ tháng .xlsx/.xls được mount READ-ONLY từ máy chủ (đặt đường dẫn trong .env).
+
+services:
+  congdoan:
+    build: .
+    image: congdoan-cfc:latest
+    container_name: congdoan
+    restart: unless-stopped
+    ports:
+      # chỉ mở trên máy chủ (an toàn). Muốn LAN dùng: "8080:8080"
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - congdoan-data:/data
+      # đổi sang thư mục sổ tháng thật của bạn (xem .env / biến môi trường)
+      - ${CONGDOAN_LEDGERS:-./ledgers}:/ledgers:ro
+    environment:
+      - TZ=${TZ:-Asia/Ho_Chi_Minh}
+    healthcheck:
+      test: ["CMD", "/app/congdoan", "healthcheck", "-port", "8080"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    # nếu cần whitelist IP hoạt động đúng trong LAN, dùng network host (Linux):
+    # network_mode: host
+    # và bỏ block `ports` ở trên.
+
+volumes:
+  congdoan-data:

@@ -1,0 +1,18 @@
+# build context hygiene — keeps the image small and avoids leaking data
+.git
+.github
+dist
+data
+reports
+tests
+*.exe
+*.exe~
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.sqlite3
+*.xlsx
+*.xls
+.vscode
+.idea

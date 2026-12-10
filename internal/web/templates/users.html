@@ -1,0 +1,60 @@
+{{define "content"}}
+<div class="pagehead">
+  <div>
+    <h1>Người dùng &amp; phân quyền</h1>
+    <p class="muted">{{.Total}} tài khoản · {{.AdminCnt}} quản trị đang hoạt động · {{.MFAOn}} đã bật MFA</p>
+  </div>
+  <div class="actions">
+    <a class="btn ghost" href="/audit">Nhật ký bảo mật</a>
+    <a class="btn" href="/users/new">+ Thêm người dùng</a>
+  </div>
+</div>
+
+<section class="card flush">
+  <div class="tablewrap">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Tên đăng nhập</th><th>Tên hiển thị</th><th>Vai trò</th><th>MFA</th>
+        <th>Trạng thái</th><th>Đăng nhập gần nhất</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {{range .Users}}
+      <tr class="{{if .Disabled}}muted{{end}}">
+        <td><a href="/users/{{.ID}}">{{.Username}}</a>{{if eq .ID $.SelfID}} <span class="tag">bạn</span>{{end}}</td>
+        <td>{{.DisplayName}}</td>
+        <td>
+          <span class="tag {{if eq .Role "admin"}}warn{{end}}">{{if eq .Role "admin"}}Quản trị{{else if eq .Role "accountant"}}Kế toán{{else}}Chỉ xem{{end}}</span>
+        </td>
+        <td>{{if .MFAEnabled}}<span class="tag ok">bật</span>{{else}}<span class="muted small">tắt</span>{{end}}</td>
+        <td>{{if .Disabled}}<span class="tag bad">đã khoá</span>{{else}}<span class="tag ok">hoạt động</span>{{end}}
+            {{if .PasswordGen}}<div class="muted small">mật khẩu tạm</div>{{end}}</td>
+        <td class="small muted">{{if .LastLoginAt}}{{.LastLoginAt}}{{else}}—{{end}}</td>
+        <td class="right"><a class="link" href="/users/{{.ID}}">sửa →</a></td>
+      </tr>
+    {{else}}
+      <tr><td colspan="7" class="muted">Chưa có tài khoản.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Ma trận phân quyền</h2></div>
+  <table class="table tight">
+    <thead><tr><th>Chức năng</th><th class="c">Quản trị</th><th class="c">Kế toán</th><th class="c">Chỉ xem</th></tr></thead>
+    <tbody>
+      <tr><td>Xem tổng quan, báo cáo tài chính, sổ tháng, hoạt động, tiết kiệm</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+      <tr><td>Xuất CSV / gọi JSON API (đọc)</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c yes">✓</td></tr>
+      <tr><td>Thêm / sửa / xoá dòng thu chi</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">—</td></tr>
+      <tr><td>Sửa số liệu sổ quỹ (BCTC)</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">—</td></tr>
+      <tr><td>Quét &amp; nhập sổ tháng</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="c no">—</td></tr>
+      <tr><td>Quản lý người dùng, phân quyền, nhật ký bảo mật</td><td class="c yes">✓</td><td class="c no">—</td><td class="c no">—</td></tr>
+      <tr><td>Tắt ứng dụng</td><td class="c yes">✓</td><td class="c no">—</td><td class="c no">—</td></tr>
+    </tbody>
+  </table>
+  <p class="muted small">MFA (TOTP) là tuỳ chọn cho từng tài khoản; chạy với <code>-require-mfa</code> để bắt buộc mọi người dùng.</p>
+</section>
+{{end}}
