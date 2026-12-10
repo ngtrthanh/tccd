@@ -50,14 +50,20 @@ func isTempPath(p string) bool {
 }
 
 // defaultDataDir is the writable folder that stores the database and the log.
-func defaultDataDir() string { return filepath.Join(exeDir(), "data") }
+// CONGDOAN_DATA overrides it (used by the container image: /data).
+func defaultDataDir() string {
+	if v := strings.TrimSpace(os.Getenv("CONGDOAN_DATA")); v != "" {
+		return absPath(v)
+	}
+	return filepath.Join(exeDir(), "data")
+}
 
 // defaultDBPath keeps the SQLite file beside the executable, like a portable app.
 func defaultDBPath() string { return filepath.Join(defaultDataDir(), "congdoan.db") }
 
 // defaultLedgerDir looks for the monthly .xlsx workbooks near the executable:
 // the exe folder itself, its parent (usual layout: app\CongDoan-CFC.exe next to
-// the ledger folder) or the grand-parent.
+// the ledger folder) or the grand-parent, and finally $CONGDOAN_LEDGERS.
 func defaultLedgerDir() string {
 	base := exeDir()
 	candidates := []string{
@@ -66,6 +72,12 @@ func defaultLedgerDir() string {
 		filepath.Join(base, "..", ".."),
 		filepath.Join(base, "ledgers"),
 		filepath.Join(base, "..", "ledgers"),
+	}
+	if v := strings.TrimSpace(os.Getenv("CONGDOAN_LEDGERS")); v != "" {
+		candidates = append([]string{v}, candidates...)
+		if info, err := os.Stat(absPath(v)); err == nil && info.IsDir() {
+			return absPath(v)
+		}
 	}
 	for _, c := range candidates {
 		if hasLedgers(c) {

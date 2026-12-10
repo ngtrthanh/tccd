@@ -40,6 +40,8 @@ COPY --from=build --chown=nonroot:nonroot /out/congdoan /app/congdoan
 COPY --from=build --chown=nonroot:nonroot /out/data /data
 
 ENV TZ=Asia/Ho_Chi_Minh
+ENV CONGDOAN_DATA=/data
+ENV CONGDOAN_LEDGERS=/ledgers
 
 USER nonroot:nonroot
 WORKDIR /app

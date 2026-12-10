@@ -68,10 +68,10 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/summary)" = "401"
 
           echo "--- accounts created on first run"
-          docker exec congdoan /app/congdoan passwd -list
+          docker exec congdoan /app/congdoan passwd -list -data /data
 
           echo "--- bootstrap password file"
-          docker exec congdoan /app/congdoan passwd -user admin -password "CI-only!2026"
+          docker exec congdoan /app/congdoan passwd -user admin -password "CI-only!2026" -data /data
 
           echo "--- graceful stop"
           docker stop --time 15 congdoan
@@ -89,8 +89,14 @@ jobs:
           {
             echo "workflow: $GITHUB_WORKFLOW  job: $GITHUB_JOB  sha: $GITHUB_SHA"
             docker version 2>&1 | head -20
-            echo '--- build with plain progress'
-            docker build --progress=plain --tag congdoan-cfc:diag . 2>&1 | tail -120
+            echo '--- container state'
+            docker ps -a 2>&1
+            docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}}' congdoan 2>&1
+            echo '--- container logs'
+            docker logs congdoan 2>&1 | tail -40
+            echo '--- exec probes'
+            docker exec congdoan /app/congdoan passwd -list -data /data 2>&1
+            docker exec congdoan /app/congdoan healthcheck -port 8080 2>&1
           } > /tmp/diag.txt 2>&1
           gh issue create --repo "$GITHUB_REPOSITORY" \
             --title "CI diag: $GITHUB_WORKFLOW @ ${GITHUB_SHA:0:7}" \
