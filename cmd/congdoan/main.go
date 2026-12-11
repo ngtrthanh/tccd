@@ -30,7 +30,7 @@ import (
 	"congdoan/internal/web"
 )
 
-const version = "1.1.0"
+const version = "1.2.0"
 
 func main() {
 	// If the build was started from a shell, drop the console window: the app
