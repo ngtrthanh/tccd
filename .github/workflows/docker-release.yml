@@ -1,0 +1,87 @@
+name: Release (tag)
+
+# Push a tag like v1.1.0 to publish:
+#   * Windows binaries  -> GitHub Release (dist/*.exe)
+#   * container image   -> ghcr.io/<owner>/<repo>:<tag> and :latest
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the GitHub release
+      packages: write   # push to GHCR
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build Windows binaries
+        env:
+          CGO_ENABLED: '0'
+          GOOS: windows
+          GOARCH: amd64
+        run: |
+          mkdir -p dist
+          go build -tags desktop -trimpath -ldflags "-s -w -H=windowsgui" \
+            -o dist/CongDoan-CFC.exe ./cmd/congdoan
+          go build -trimpath -ldflags "-s -w" \
+            -o dist/congdoan-cli.exe ./cmd/congdoan
+          cp DIST-README.txt dist/HUONG-DAN.txt
+          ls -lh dist/
+
+      - name: Build container image
+        run: docker build --tag "$IMAGE:ci" .
+
+      - name: Smoke test image
+        run: |
+          set -euo pipefail
+          docker volume create cd-data
+          docker run -d --name congdoan -p 127.0.0.1:8080:8080 -v cd-data:/data "$IMAGE:ci"
+          for i in $(seq 1 40); do
+            curl -fsS http://127.0.0.1:8080/api/health >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/api/health
+          docker exec congdoan /app/congdoan healthcheck -port 8080
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/login)" = "200"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/summary)" = "401"
+          docker stop --time 15 congdoan
+          test "$(docker inspect -f '{{.State.ExitCode}}' congdoan)" = "0"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image
+        run: |
+          set -euo pipefail
+          docker tag "$IMAGE:ci" "$IMAGE:${GITHUB_REF_NAME}"
+          docker tag "$IMAGE:ci" "$IMAGE:latest"
+          docker push "$IMAGE:${GITHUB_REF_NAME}"
+          docker push "$IMAGE:latest"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" dist/*.exe dist/HUONG-DAN.txt \
+            --title "CongDoan-CFC $GITHUB_REF_NAME" \
+            --generate-notes \
+            --notes "Container image: \`$IMAGE:$GITHUB_REF_NAME\` (also \`:latest\`)" || \
+          gh release upload "$GITHUB_REF_NAME" dist/*.exe dist/HUONG-DAN.txt --clobber
