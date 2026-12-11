@@ -61,7 +61,7 @@ func (s *Store) migrate() error {
 	if _, err := s.db.Exec(schema); err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
-	return nil
+	return s.migratePeriodColumns()
 }
 
 func now() string { return time.Now().Format(time.RFC3339) }
@@ -332,6 +332,8 @@ type Tx struct {
 	Department   string `json:"department"`
 	Amount       int64  `json:"amount"`
 	Note         string `json:"note"`
+	DocDate      string `json:"doc_date"`
+	DocNo        string `json:"doc_no"`
 	SourceRow    int    `json:"source_row"`
 	Source       string `json:"source"`
 }
@@ -416,7 +418,8 @@ func orderBy(sortKey string) string {
 
 const txSelect = `SELECT t.id, t.period, t.year, t.month, t.book_section, t.category_code,
 	COALESCE(c.name_vi, t.category_code), t.description, COALESCE(t.department,''),
-	t.amount, COALESCE(t.note,''), COALESCE(t.source_row,0), t.source
+	t.amount, COALESCE(t.note,''), COALESCE(t.doc_date,''), COALESCE(t.doc_no,''),
+	COALESCE(t.source_row,0), t.source
 	FROM transactions t LEFT JOIN categories c ON c.code = t.category_code`
 
 // Transactions returns filtered rows plus (count, sum) of the whole filtered set.
@@ -447,7 +450,7 @@ func (s *Store) Transactions(f TxFilter) ([]Tx, int, int64, error) {
 		var t Tx
 		if err := rows.Scan(&t.ID, &t.Period, &t.Year, &t.Month, &t.BookSection, &t.CategoryCode,
 			&t.CategoryName, &t.Description, &t.Department, &t.Amount, &t.Note,
-			&t.SourceRow, &t.Source); err != nil {
+			&t.DocDate, &t.DocNo, &t.SourceRow, &t.Source); err != nil {
 			return nil, 0, 0, err
 		}
 		out = append(out, t)
@@ -460,7 +463,8 @@ func (s *Store) TxByID(id int64) (*Tx, error) {
 	row := s.db.QueryRow(txSelect+" WHERE t.id = ?", id)
 	var t Tx
 	err := row.Scan(&t.ID, &t.Period, &t.Year, &t.Month, &t.BookSection, &t.CategoryCode,
-		&t.CategoryName, &t.Description, &t.Department, &t.Amount, &t.Note, &t.SourceRow, &t.Source)
+		&t.CategoryName, &t.Description, &t.Department, &t.Amount, &t.Note,
+		&t.DocDate, &t.DocNo, &t.SourceRow, &t.Source)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -481,28 +485,29 @@ func (s *Store) CreateTx(t *Tx) (int64, error) {
 	}
 	res, err := s.db.Exec(`INSERT INTO transactions
 		(period_id, period, year, month, book_section, category_code, description, department,
-		 amount, note, source_row, source, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,0,'manual',?)`,
+		 amount, note, doc_date, doc_no, source_row, source, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,0,'manual',?)`,
 		p.ID, p.Period, p.Year, p.Month, t.BookSection, t.CategoryCode, t.Description,
-		t.Department, t.Amount, t.Note, now())
+		t.Department, t.Amount, t.Note, t.DocDate, t.DocNo, now())
 	if err != nil {
 		return 0, err
 	}
 	id, _ := res.LastInsertId()
-	return id, s.refreshPeriod(p.Period)
+	return id, s.RecalculatePeriod(p.Period)
 }
 
 // UpdateTx updates a transaction, keeping it flagged as manual.
 func (s *Store) UpdateTx(t *Tx) error {
 	_, err := s.db.Exec(`UPDATE transactions SET period=?, year=?, month=?, book_section=?,
-		category_code=?, description=?, department=?, amount=?, note=?, source='manual', updated_at=?
+		category_code=?, description=?, department=?, amount=?, note=?, doc_date=?, doc_no=?,
+		source='manual', updated_at=?
 		WHERE id = ?`,
 		t.Period, t.Year, t.Month, t.BookSection, t.CategoryCode, t.Description,
-		t.Department, t.Amount, t.Note, now(), t.ID)
+		t.Department, t.Amount, t.Note, t.DocDate, t.DocNo, now(), t.ID)
 	if err != nil {
 		return err
 	}
-	return s.refreshPeriod(t.Period)
+	return s.RecalculatePeriod(t.Period)
 }
 
 // DeleteTx removes a transaction.
@@ -517,7 +522,7 @@ func (s *Store) DeleteTx(id int64) error {
 	if _, err := s.db.Exec(`DELETE FROM transactions WHERE id = ?`, id); err != nil {
 		return err
 	}
-	return s.refreshPeriod(period)
+	return s.RecalculatePeriod(period)
 }
 
 // EnsurePeriod creates the period row when missing.

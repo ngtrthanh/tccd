@@ -307,3 +307,15 @@ table.table td.c, table.table th.c { text-align: center; }
 .no { color: #b3bab5; }
 .btn.small { padding: 5px 10px; font-size: 12.5px; }
 tr.muted td { opacity: .6; }
+
+/* ---------------------------------------------------------------- month workspace */
+.inline-form { display: flex; gap: 6px; align-items: center; margin: 0; }
+.inline-form input { font: inherit; font-size: 12.5px; padding: 5px 8px; border: 1px solid #d7ddd4; border-radius: 7px; }
+form.inline { display: inline; margin: 0; }
+.quickadd { background: #f8faf6; border: 1px dashed #cfd8cf; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+.quickadd label { font-size: 11.5px; }
+.quickadd input { min-width: 110px; }
+input.money { text-align: right; font-variant-numeric: tabular-nums; }
+details.bulk { margin-top: 10px; }
+details.bulk summary { cursor: pointer; font-size: 13px; color: var(--brand-2); }
+details.bulk textarea { width: 100%; font-family: Consolas, monospace; font-size: 12.5px; padding: 8px; border: 1px solid #d7ddd4; border-radius: 8px; }

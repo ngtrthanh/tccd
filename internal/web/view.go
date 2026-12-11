@@ -434,6 +434,24 @@ type monthlyView struct {
 	Expense    int64
 	Remittance int64
 	TotalOut   int64
+
+	// workflow (app-only bookkeeping)
+	Meta       store.PeriodInfo
+	IsLocked   bool
+	IsApp      bool
+	NextCode   string
+	Rev        map[string]int64
+	Other      map[string]int64
+	BalancesIn []balanceInput
+	BalanceSum int64
+	BalanceOK  bool
+	Categories []store.Category
+}
+
+type balanceInput struct {
+	Field  string
+	Label  string
+	Amount int64
 }
 
 func (s *Server) buildMonthly(period string, p page) (*monthlyView, error) {
@@ -460,6 +478,27 @@ func (s *Server) buildMonthly(period string, p page) (*monthlyView, error) {
 	}
 
 	v := &monthlyView{page: p, P: per, Lines: perLines}
+
+	meta, err := s.store.PeriodMeta(period)
+	if err != nil {
+		return nil, err
+	}
+	v.Meta = meta
+	v.IsLocked = meta.Status == store.StatusLocked
+	v.IsApp = meta.Origin == store.OriginApp
+	if nextCode, _, err := store.NextPeriodCode(period); err == nil {
+		if existing, _ := s.store.PeriodByCode(nextCode); existing == nil {
+			v.NextCode = nextCode
+		}
+	}
+	if cats, err := s.store.Categories(); err == nil {
+		v.Categories = cats
+	}
+	v.Rev = map[string]int64{
+		"kinh_phi": bookBy["kinh_phi"], "doan_phi": bookBy["doan_phi"],
+		"lai_nh": bookBy["lai_nh"], "thu_khac": bookBy["thu_khac"],
+	}
+	v.Other = map[string]int64{"phu_cap": bookBy["phu_cap"], "nop_tren": bookBy["nop_tren"]}
 	v.Opening = bookBy["ton_ky"]
 	v.Closing = bookBy["ton_cuoi"]
 	v.Revenue = bookBy["kinh_phi"] + bookBy["doan_phi"] + bookBy["lai_nh"] + bookBy["thu_khac"]
@@ -500,6 +539,19 @@ func (s *Server) buildMonthly(period string, p page) (*monthlyView, error) {
 	if v.Balances, err = s.store.BalanceItems(period); err != nil {
 		return nil, err
 	}
+	byLabel := map[string]int64{}
+	for _, b := range v.Balances {
+		byLabel[b.Label] = b.Amount
+		v.BalanceSum += b.Amount
+	}
+	for _, in := range []balanceInput{
+		{"savings", "Số dư TK tiết kiệm", byLabel["Số dư TK tiết kiệm"]},
+		{"current", "Số dư TK không kỳ hạn", byLabel["Số dư TK không kỳ hạn"]},
+		{"cash", "Số dư tại quỹ tiền mặt", byLabel["Số dư tại quỹ tiền mặt"]},
+	} {
+		v.BalancesIn = append(v.BalancesIn, in)
+	}
+	v.BalanceOK = len(v.Balances) > 0 && v.BalanceSum == v.Closing
 	if v.Deposits, err = s.store.Deposits(0); err != nil {
 		return nil, err
 	}

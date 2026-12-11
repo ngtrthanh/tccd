@@ -1,18 +1,46 @@
 {{define "content"}}
 <div class="pagehead">
   <div>
-    <h1>Sổ tháng {{period .P.Period}}</h1>
+    <h1>Sổ tháng {{period .P.Period}}
+      {{if .IsLocked}}<span class="tag bad">Đã khoá</span>
+      {{else}}<span class="tag ok">Đang mở</span>{{end}}
+      {{if .IsApp}}<span class="tag" title="Kỳ nhập trực tiếp trong ứng dụng — sổ quỹ tự tính">nhập trên app</span>
+      {{else}}<span class="tag" title="Kỳ nhập từ tệp Excel">từ Excel</span>{{end}}
+    </h1>
     <p class="muted">
-      Tệp nguồn: <code>{{.P.SourceFile}}</code> · nhập lúc {{.P.ImportedAt}} ·
-      {{.P.TxCount}} dòng chi tiết
+      {{if .P.SourceFile}}Tệp nguồn: <code>{{.P.SourceFile}}</code> · {{end}}
+      {{.P.TxCount}} dòng chi tiết · số dư đầu kỳ {{vnd .Opening}} đ
     </p>
   </div>
   <div class="actions">
     {{if .Prev}}<a class="btn ghost" href="/monthly/{{.Prev}}">← {{period .Prev}}</a>{{end}}
     {{if .Next}}<a class="btn ghost" href="/monthly/{{.Next}}">{{period .Next}} →</a>{{end}}
-    <a class="btn ghost" href="/activities?year={{.P.Year}}&period={{.P.Period}}">Dòng chi tiết</a>
+    {{if and .CanWrite (not .IsLocked) .NextCode}}
+    <form method="post" action="/monthly/{{.P.Period}}/next">
+      <button class="btn ghost" type="submit" title="Tạo kỳ tiếp theo, số dư đầu kỳ = số dư cuối kỳ này">+ Tạo {{period .NextCode}}</button>
+    </form>
+    {{end}}
+    {{if and .IsAdmin .IsLocked}}
+    <form method="post" action="/monthly/{{.P.Period}}/unlock" class="inline-form">
+      <input type="text" name="reason" placeholder="lý do mở khoá" size="18">
+      <button class="btn ghost" type="submit">Mở khoá</button>
+    </form>
+    {{else if and .IsAdmin (not .IsLocked)}}
+    <form method="post" action="/monthly/{{.P.Period}}/lock"
+          onsubmit="return confirm('Khoá sổ {{period .P.Period}}? Sau khi khoá sẽ không sửa được cho tới khi mở khoá.');">
+      <button class="btn" type="submit">Khoá sổ</button>
+    </form>
+    {{end}}
+    <a class="btn ghost" href="/activities?year={{.P.Year}}&period={{.P.Period}}">Bảng kê đầy đủ</a>
   </div>
 </div>
+
+{{if .IsLocked}}
+<div class="flash warn small">Sổ tháng đã khoá{{if .Meta.LockedAt}} lúc {{.Meta.LockedAt}}{{end}}{{if .Meta.LockedBy}} bởi {{.Meta.LockedBy}}{{end}}.
+  Mọi thay đổi đang bị chặn.</div>
+{{else if not .IsApp}}
+<div class="flash warn small">Kỳ này được nhập từ Excel: số liệu sổ quỹ giữ nguyên theo tệp nguồn. Muốn app tự tính toán, hãy dùng kỳ mới tạo trên app.</div>
+{{end}}
 
 <div class="kpis small">
   <div class="kpi"><span class="kpi-label">Thu trong kỳ</span><span class="kpi-value pos">{{vnd .Revenue}} đ</span></div>
@@ -20,29 +48,59 @@
   <div class="kpi"><span class="kpi-label">Nộp cấp trên</span><span class="kpi-value">{{vnd .Remittance}} đ</span></div>
   <div class="kpi"><span class="kpi-label">Chăm lo đoàn viên</span><span class="kpi-value">{{.GiftCases}} <small>lượt</small></span>
     <span class="kpi-note">{{vnd .GiftAmount}} đ · {{.Depts}} bộ phận</span></div>
-  <div class="kpi"><span class="kpi-label">Số dư cuối kỳ</span><span class="kpi-value">{{vnd .Closing}} đ</span>
-    <span class="kpi-note">Đầu kỳ {{vnd .Opening}} đ</span></div>
+  <div class="kpi"><span class="kpi-label">Số dư cuối kỳ</span><span class="kpi-value">{{vnd .Closing}} đ</span></div>
 </div>
 
-<section class="card">
-  <div class="card-head"><h2>Sổ quỹ (sheet “Tổng hợp”)</h2></div>
-  {{if .Lines}}
-  <table class="table tight">
-    <thead><tr><th>Nội dung</th><th class="num">Phát sinh trong tháng</th><th class="num">Lũy kế năm</th></tr></thead>
-    <tbody>
-      {{range .Lines}}
-      <tr>
-        <td>{{.Label}}{{if eq .Source "derived"}} <span class="tag warn" title="Dòng tổng trong tệp .xls là công thức — đã khôi phục từ sổ chi tiết">khôi phục</span>{{end}}</td>
-        <td class="num">{{vnd .Amount}}</td>
-        <td class="num muted">{{vnd .AmountYTD}}</td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
-  {{else}}
-  <p class="muted">Kỳ này chưa có sổ quỹ — số liệu dưới đây lấy từ các dòng chi tiết.</p>
-  {{end}}
-</section>
+<div class="grid2">
+  <section class="card">
+    <div class="card-head"><h2>Thu trong kỳ</h2>{{if .IsApp}}<span class="muted small">sổ quỹ tự tính</span>{{end}}</div>
+    {{if and .CanWrite (not .IsLocked)}}
+    <form method="post" action="/monthly/{{.P.Period}}/revenue" class="form">
+      <label>Thu kinh phí CĐ
+        <input type="text" name="kinh_phi" value="{{index .Rev "kinh_phi"}}" class="money">
+      </label>
+      <label>Thu đoàn phí
+        <input type="text" name="doan_phi" value="{{index .Rev "doan_phi"}}" class="money">
+      </label>
+      <label>Lãi ngân hàng
+        <input type="text" name="lai_nh" value="{{index .Rev "lai_nh"}}" class="money">
+      </label>
+      <label>Thu khác
+        <input type="text" name="thu_khac" value="{{index .Rev "thu_khac"}}" class="money">
+      </label>
+      <div class="form-actions"><button class="btn" type="submit">Lưu số thu</button></div>
+    </form>
+    {{else}}
+    <table class="table tight">
+      <tr><td>Thu kinh phí CĐ</td><td class="num">{{vnd (index .Rev "kinh_phi")}}</td></tr>
+      <tr><td>Thu đoàn phí</td><td class="num">{{vnd (index .Rev "doan_phi")}}</td></tr>
+      <tr><td>Lãi ngân hàng</td><td class="num">{{vnd (index .Rev "lai_nh")}}</td></tr>
+      <tr><td>Thu khác</td><td class="num">{{vnd (index .Rev "thu_khac")}}</td></tr>
+    </table>
+    {{end}}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Chi phí khác &amp; nộp cấp trên</h2></div>
+    {{if and .CanWrite (not .IsLocked)}}
+    <form method="post" action="/monthly/{{.P.Period}}/other" class="form">
+      <label class="grow">Phụ cấp cán bộ công đoàn
+        <input type="text" name="phu_cap" value="{{index .Other "phu_cap"}}" class="money">
+      </label>
+      <label class="grow">Kinh phí nộp cấp trên
+        <input type="text" name="nop_tren" value="{{index .Other "nop_tren"}}" class="money">
+      </label>
+      <div class="form-actions"><button class="btn" type="submit">Lưu</button></div>
+    </form>
+    <p class="muted small">Bốn sổ chi tiết bên dưới <strong>tự cộng</strong> từ các dòng đã nhập.</p>
+    {{else}}
+    <table class="table tight">
+      <tr><td>Phụ cấp cán bộ công đoàn</td><td class="num">{{vnd (index .Other "phu_cap")}}</td></tr>
+      <tr><td>Kinh phí nộp cấp trên</td><td class="num">{{vnd (index .Other "nop_tren")}}</td></tr>
+    </table>
+    {{end}}
+  </section>
+</div>
 
 {{range .Sections}}
 <section class="card">
@@ -53,54 +111,134 @@
       {{if ne .Diff 0}}<span class="tag bad">lệch {{vndS .Diff}}</span>{{else}}<span class="tag ok">khớp</span>{{end}}
     </span>
   </div>
+
+  {{if and $.CanWrite (not $.IsLocked)}}
+  <form method="post" action="/monthly/{{$.P.Period}}/add" class="filters quickadd">
+    <input type="hidden" name="book_section" value="{{.Name}}">
+    <label class="grow">Nội dung
+      <input type="text" name="description" placeholder="VD: Thăm ĐV Nguyễn Văn A ốm nằm viện" required>
+    </label>
+    <label>Tổ CĐ
+      <input type="text" name="department" placeholder="Mỏ, Lò…">
+    </label>
+    <label>Số tiền
+      <input type="text" name="amount" placeholder="1.500.000" required class="money">
+    </label>
+    <label>Ngày CT
+      <input type="text" name="doc_date" placeholder="{{$.P.Period}}-15">
+    </label>
+    <label>Số CT
+      <input type="text" name="doc_no" placeholder="PC-01">
+    </label>
+    <div class="filter-actions"><button class="btn" type="submit">+ Thêm</button></div>
+  </form>
+  {{end}}
+
   {{if .Items}}
   <table class="table tight">
-    <thead>
-      <tr><th>Nội dung</th><th>Bộ phận</th><th>Nhóm</th><th class="num">Số tiền</th></tr>
-    </thead>
+    <thead><tr><th>Nội dung</th><th>Bộ phận</th><th>Nhóm</th><th>Ngày CT</th><th class="num">Số tiền</th><th></th></tr></thead>
     <tbody>
       {{range .Items}}
       <tr>
-        <td><a href="/activities/{{.ID}}">{{.Description}}</a>{{if .Note}}<div class="muted small">{{.Note}}</div>{{end}}</td>
+        <td><a href="/activities/{{.ID}}">{{.Description}}</a>
+          {{if .Note}}<div class="muted small">{{.Note}}</div>{{end}}</td>
         <td>{{if .Department}}<span class="tag">{{.Department}}</span>{{end}}</td>
         <td class="muted small">{{.CategoryName}}</td>
+        <td class="small muted">{{if .DocDate}}{{.DocDate}}{{else}}—{{end}}{{if .DocNo}} · {{.DocNo}}{{end}}</td>
         <td class="num nowrap">{{vnd .Amount}}</td>
+        <td class="right">
+          {{if and $.CanWrite (not $.IsLocked)}}
+          <form method="post" action="/activities/{{.ID}}/delete" class="inline"
+                onsubmit="return confirm('Xoá dòng này?');">
+            <button class="btn ghost small" type="submit">xoá</button>
+          </form>
+          {{end}}
+        </td>
       </tr>
       {{end}}
     </tbody>
-    <tfoot><tr><th colspan="3" class="right">Tổng</th><th class="num">{{vnd .Detail}}</th></tr></tfoot>
+    <tfoot><tr><th colspan="4" class="right">Tổng sổ {{.Name}}</th><th class="num">{{vnd .Detail}}</th><th></th></tr></tfoot>
   </table>
-  {{else}}<p class="muted">Không có dòng nào.</p>{{end}}
+  {{else}}<p class="muted">Chưa có dòng nào.</p>{{end}}
+
+  {{if and $.CanWrite (not $.IsLocked)}}
+  <details class="bulk">
+    <summary>Dán nhiều dòng (từ Excel: nội dung, bộ phận, số tiền)</summary>
+    <form method="post" action="/monthly/{{$.P.Period}}/bulk" class="form">
+      <input type="hidden" name="book_section" value="{{.Name}}">
+      <label class="grow" style="flex-basis:100%">
+        <textarea name="bulk" rows="5" spellcheck="false"
+          placeholder="Thăm ĐV A ốm | Mỏ | 700.000
+Viếng đám tang bố ĐV B | Lò | 1.500.000 | {{$.P.Period}}-12 | PC-07"></textarea>
+      </label>
+      <div class="form-actions"><button class="btn ghost" type="submit">Nhập các dòng đã dán</button></div>
+    </form>
+  </details>
+  {{end}}
 </section>
 {{end}}
 
 <div class="grid2">
-  {{if .Balances}}
   <section class="card">
-    <div class="card-head"><h2>Số dư cuối kỳ</h2></div>
-    <div class="balances">
-      {{range .Balances}}<div class="balance"><span>{{.Label}}</span><strong>{{vnd .Amount}} đ</strong></div>{{end}}
-    </div>
-  </section>
-  {{end}}
-
-  {{if .Deposits}}
-  <section class="card">
-    <div class="card-head"><h2>Tiết kiệm ghi nhận trong kỳ</h2><a class="link" href="/savings">tất cả →</a></div>
-    <table class="table tight">
-      <thead><tr><th>Ngân hàng</th><th class="num">Số tiền</th><th class="num">Lãi suất</th><th class="num">Lãi</th></tr></thead>
-      <tbody>
-      {{range .Deposits}}
-        <tr>
-          <td>{{.Bank}}{{if .Note}}<div class="muted small">{{.Note}}</div>{{end}}</td>
-          <td class="num">{{vnd .Principal}}</td>
-          <td class="num">{{rate .Rate}}</td>
-          <td class="num">{{num .Interest}}</td>
-        </tr>
+    <div class="card-head"><h2>Cơ cấu số dư cuối kỳ</h2>
+      {{if .Balances}}
+        {{if .BalanceOK}}<span class="tag ok">khớp sổ quỹ</span>
+        {{else}}<span class="tag bad">lệch {{vndS (sub .BalanceSum .Closing)}}</span>{{end}}
       {{end}}
+    </div>
+    {{if and .CanWrite (not .IsLocked)}}
+    <form method="post" action="/monthly/{{.P.Period}}/balances" class="form">
+      {{range .BalancesIn}}
+      <label class="grow">{{.Label}}
+        <input type="text" name="{{.Field}}" value="{{.Amount}}" class="money">
+      </label>
+      {{end}}
+      <div class="form-actions"><button class="btn" type="submit">Lưu số dư</button></div>
+    </form>
+    {{else}}
+    <table class="table tight">
+      {{range .BalancesIn}}<tr><td>{{.Label}}</td><td class="num">{{vnd .Amount}}</td></tr>{{end}}
+      <tr class="bold"><td>Tổng</td><td class="num">{{vnd .BalanceSum}}</td></tr>
+    </table>
+    {{end}}
+    <p class="muted small">Sổ quỹ tính ra: <strong>{{vnd .Closing}} đ</strong>
+      {{if .Balances}}· nhập tay: {{vnd .BalanceSum}} đ{{end}}</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Sổ quỹ theo mẫu BCTC</h2><a class="link" href="/summary?year={{.P.Year}}">báo cáo năm →</a></div>
+    {{if .Lines}}
+    <table class="table tight">
+      <thead><tr><th>Nội dung</th><th class="num">Phát sinh</th><th class="num">Lũy kế</th></tr></thead>
+      <tbody>
+        {{range .Lines}}
+        <tr>
+          <td>{{.Label}}{{if eq .Source "derived"}} <span class="tag warn" title="Khôi phục từ sổ chi tiết">khôi phục</span>{{end}}</td>
+          <td class="num">{{vnd .Amount}}</td>
+          <td class="num muted">{{vnd .AmountYTD}}</td>
+        </tr>
+        {{end}}
       </tbody>
     </table>
+    {{else}}<p class="muted">Kỳ này chưa có sổ quỹ.</p>{{end}}
   </section>
-  {{end}}
 </div>
+
+{{if .Deposits}}
+<section class="card">
+  <div class="card-head"><h2>Tiết kiệm ghi nhận trong kỳ</h2><a class="link" href="/savings">tất cả →</a></div>
+  <table class="table tight">
+    <thead><tr><th>Ngân hàng</th><th class="num">Số tiền</th><th class="num">Lãi suất</th><th class="num">Lãi</th></tr></thead>
+    <tbody>
+    {{range .Deposits}}
+      <tr><td>{{.Bank}}{{if .Note}}<div class="muted small">{{.Note}}</div>{{end}}</td>
+        <td class="num">{{vnd .Principal}}</td><td class="num">{{rate .Rate}}</td>
+        <td class="num">{{num .Interest}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+
+
 {{end}}

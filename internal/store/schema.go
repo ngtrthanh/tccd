@@ -14,7 +14,11 @@ CREATE TABLE IF NOT EXISTS periods (
 	revenue_total  INTEGER DEFAULT 0,
 	expenditure_total INTEGER DEFAULT 0,
 	remittance     INTEGER DEFAULT 0,
-	tx_count       INTEGER DEFAULT 0
+	tx_count       INTEGER DEFAULT 0,
+	origin         TEXT    NOT NULL DEFAULT 'excel',  -- excel (imported) | app (entered here)
+	status         TEXT    NOT NULL DEFAULT 'open',   -- open | locked
+	locked_at      TEXT,
+	locked_by      TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_periods_year ON periods(year, month);
 
@@ -39,6 +43,8 @@ CREATE TABLE IF NOT EXISTS transactions (
 	department   TEXT,
 	amount       INTEGER NOT NULL,
 	note         TEXT,
+	doc_date     TEXT,                                -- ngày chứng từ YYYY-MM-DD
+	doc_no       TEXT,                                -- số chứng từ / phiếu
 	source_row   INTEGER,
 	source       TEXT    NOT NULL DEFAULT 'import',   -- import | manual
 	updated_at   TEXT

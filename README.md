@@ -6,11 +6,13 @@ lưu vào cơ sở dữ liệu và mở giao diện web ngay trên máy — có 
 * **Sổ hoạt động thu chi** — tra cứu, lọc, thêm/sửa/xoá từng dòng phát sinh;
 * **Báo cáo tài chính công đoàn (BCTC)** — mẫu *“Báo cáo quỹ công đoàn”* theo tháng + lũy kế năm, in/xuất CSV;
 * **Sổ tháng** — sổ quỹ + 4 sổ chi tiết (Thăm hỏi, HĐ phong trào, Hành chính, Chi khác) kèm đối chiếu;
+  **từ 01/2027 nhập trực tiếp trên app** (bỏ Excel): thu, chi, số dư, tự tính sổ quỹ, khoá sổ tháng —
+  xem [docs/PLAN-2027-NO-EXCEL.md](docs/PLAN-2027-NO-EXCEL.md);
 * **Tổng quan** — KPI, biểu đồ thu–chi, cơ cấu chi, chăm lo đoàn viên, đơn vị;
 * **Tiết kiệm & lãi**; **Nhập sổ** (quét thư mục, nhập bù lịch sử);
 * **Người dùng & phân quyền** — admin / accountant / viewer, MFA (TOTP), nhật ký bảo mật;
 * **JSON API** có xác thực JWT (Bearer) cho tích hợp.
-* **Bản server**: Docker image static (distroless, non-root) hoặc systemd — xem mục 12.
+* **Bản server**: Docker image static (distroless, non-root) hoặc systemd — xem mục 13.
 
 ---
 
@@ -144,6 +146,7 @@ Kiểm thử tự động (bật app ở cổng 8802 với CSDL tạm, chạy 50
 python tests\run_auth_tests.py
 python tests\ip_allowlist_test.py     # whitelist IP (bind 0.0.0.0, client LAN thật)
 python tests\xls_ui_test.py           # sổ .xls: nhập, hiển thị, dấu "khôi phục", đối chiếu
+python tests\month_workspace_test.py  # kỳ nhập trên app: tạo kỳ, thu, chi, số dư, khoá/mở
 ```
 
 ## 6. Dòng lệnh
@@ -174,7 +177,7 @@ thu hồi mọi phiên đăng nhập cũ và có thể tắt MFA (`-disable-mfa`
 | `/login`, `/login/mfa` | Đăng nhập, xác thực 2 lớp | công khai |
 | `/` | Tổng quan: KPI, biểu đồ, cơ cấu chi, chăm lo, top hoạt động | mọi vai trò |
 | `/summary` | **BCTC** I/II/III × tháng + lũy kế, đối chiếu, in A4, CSV | xem: mọi · sửa: admin/kế toán |
-| `/monthly/{kỳ}` | Sổ tháng: sổ quỹ + 4 sổ chi tiết + số dư + tiết kiệm | mọi vai trò |
+| `/monthly/{kỳ}` | **Sổ tháng = bàn làm việc của kế toán**: nhập thu, phụ cấp, nộp cấp trên; thêm nhanh / dán nhiều dòng cho 4 sổ chi; nhập cơ cấu số dư + kiểm tra khớp; tạo kỳ sau (kế thừa số dư); khoá/mở khoá sổ | xem: mọi · nhập: admin/kế toán · khoá: admin |
 | `/activities` | Sổ hoạt động: lọc/sắp xếp/phân trang/CSV | xem: mọi · thêm/sửa: admin/kế toán |
 | `/savings` | Tiết kiệm & lãi | mọi vai trò |
 | `/import` | Thư mục sổ tháng, quét & nhập, lịch sử | xem: mọi · nhập: admin/kế toán |
@@ -237,8 +240,8 @@ app/
 
 | Bảng | Vai trò |
 |---|---|
-| `periods` | mỗi kỳ: tệp nguồn, số dư đầu/cuối, tổng thu/chi, nộp cấp trên, số dòng |
-| `transactions` | từng dòng chi tiết (nguồn `import`/`manual`) |
+| `periods` | mỗi kỳ: tệp nguồn, số dư đầu/cuối, tổng thu/chi, nộp cấp trên, số dòng, `origin` (excel/app), `status` (open/locked) |
+| `transactions` | từng dòng chi tiết (nguồn `import`/`manual`) + `doc_date`, `doc_no` (ngày & số chứng từ) |
 | `summary_lines` | sổ quỹ theo 16 dòng chuẩn của BCTC |
 | `balance_items` | cơ cấu số dư (tiết kiệm / không kỳ hạn / tiền mặt) |
 | `deposits` | sổ tiền gửi kỳ hạn + lãi |
@@ -264,7 +267,23 @@ app/
 * Nhật ký: `data\congdoan.log` (xoay vòng khi > 4 MB → `.log.1`).
 * Sổ tháng vẫn là nguồn gốc; ứng dụng không sửa tệp Excel.
 
-## 12. Triển khai như server (Docker / systemd)
+## 12. Bỏ Excel từ 01/2027 (nhập liệu hoàn toàn trên app)
+
+Kế hoạch đầy đủ: **[docs/PLAN-2027-NO-EXCEL.md](docs/PLAN-2027-NO-EXCEL.md)** — mục tiêu, mô hình dữ liệu,
+lộ trình P1→P3, checklist cắt Excel, rủi ro.
+
+Đã có trong bản này (**P1**):
+
+* Kỳ `origin=app` ⇒ **sổ quỹ tự tính**: cộng thu/chi, tổng (I)/(II), số dư cuối kỳ; 4 sổ chi
+  lấy tổng từ bút toán thay vì gõ tay.
+* **Tạo kỳ sau** bằng một nút: số dư đầu kỳ = số dư cuối kỳ trước, khung 16 dòng sổ quỹ có sẵn.
+* **Nhập nhanh** từng dòng và **dán nhiều dòng** (`nội dung | bộ phận | số tiền [| ngày CT | số CT]`),
+  dán trực tiếp từ Excel; dòng sai bị từ chối cả lô kèm lý do.
+* **Cơ cấu số dư** (tiết kiệm / không kỳ hạn / tiền mặt) + **cảnh báo lệch** so với sổ quỹ.
+* **Khoá sổ** (admin) chặn mọi thay đổi kể cả qua API; mở khoá phải có lý do, ghi audit.
+* Kỳ cũ `origin=excel` **giữ nguyên** số liệu gốc, không bị tính lại.
+
+## 13. Triển khai như server (Docker / systemd)
 
 Dùng khi nhiều người (kế toán + chỉ xem + quản trị) truy cập **một** CSDL qua LAN,
 thay vì mỗi máy một bản. Bản server là **console build cho Linux** (không có GUI/cửa sổ).

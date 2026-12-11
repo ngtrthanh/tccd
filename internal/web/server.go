@@ -141,6 +141,15 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /monthly", s.handleMonthlyLatest)
 	mux.HandleFunc("GET /monthly/{period}", s.handleMonthly)
+	// sổ tháng: nhập liệu & vòng đời kỳ
+	mux.HandleFunc("POST /monthly/{period}/revenue", s.handleMonthRevenue)
+	mux.HandleFunc("POST /monthly/{period}/other", s.handleMonthOther)
+	mux.HandleFunc("POST /monthly/{period}/add", s.handleMonthAdd)
+	mux.HandleFunc("POST /monthly/{period}/bulk", s.handleMonthBulk)
+	mux.HandleFunc("POST /monthly/{period}/balances", s.handleMonthBalances)
+	mux.HandleFunc("POST /monthly/{period}/next", s.handleMonthNext)
+	mux.HandleFunc("POST /monthly/{period}/lock", s.handleMonthLock)
+	mux.HandleFunc("POST /monthly/{period}/unlock", s.handleMonthUnlock)
 
 	mux.HandleFunc("GET /savings", s.handleSavings)
 	mux.HandleFunc("GET /import", s.handleImportPage)
@@ -304,6 +313,7 @@ func (s *Server) render(w http.ResponseWriter, name string, data any) {
 }
 
 func (s *Server) renderError(w http.ResponseWriter, r *http.Request, code int, msg string) {
+	log.Printf("lỗi %d %s %s: %s", code, r.Method, r.URL.Path, msg)
 	p := s.basePage(r, "", "Lỗi")
 	p.Err = msg
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -397,6 +407,10 @@ func (s *Server) handleSummaryEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	period := r.FormValue("period")
+	if s.store.IsLocked(period) {
+		s.backToMonth(w, r, period, "", "kỳ "+periodLabel(period)+" đã khoá sổ")
+		return
+	}
 	code := r.FormValue("line_code")
 	amount, err := parseMoney(r.FormValue("amount"))
 	if err != nil || period == "" || code == "" {
@@ -583,6 +597,10 @@ func (s *Server) handleActivityCreate(w http.ResponseWriter, r *http.Request) {
 		s.redirect(w, r, "/activities/new", "err", err.Error())
 		return
 	}
+	if s.store.IsLocked(t.Period) {
+		s.redirect(w, r, "/activities/new", "err", "kỳ "+periodLabel(t.Period)+" đã khoá sổ")
+		return
+	}
 	id, err := s.store.CreateTx(t)
 	if err != nil {
 		s.redirect(w, r, "/activities/new", "err", err.Error())
@@ -605,6 +623,10 @@ func (s *Server) handleActivityUpdate(w http.ResponseWriter, r *http.Request) {
 		s.redirect(w, r, fmt.Sprintf("/activities/%d", id), "err", err.Error())
 		return
 	}
+	if s.store.IsLocked(t.Period) {
+		s.redirect(w, r, fmt.Sprintf("/activities/%d", id), "err", "kỳ "+periodLabel(t.Period)+" đã khoá sổ")
+		return
+	}
 	t.ID = id
 	if err := s.store.UpdateTx(t); err != nil {
 		s.redirect(w, r, fmt.Sprintf("/activities/%d", id), "err", err.Error())
@@ -620,6 +642,10 @@ func (s *Server) handleActivityDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
 		s.renderError(w, r, http.StatusBadRequest, "Mã dòng không hợp lệ")
+		return
+	}
+	if tx, err := s.store.TxByID(id); err == nil && tx != nil && s.store.IsLocked(tx.Period) {
+		s.redirect(w, r, "/activities", "err", "kỳ "+periodLabel(tx.Period)+" đã khoá sổ")
 		return
 	}
 	if err := s.store.DeleteTx(id); err != nil {

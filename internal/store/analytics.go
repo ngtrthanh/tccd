@@ -417,7 +417,7 @@ func (s *Store) TopActivities(year, limit int, giftOnly bool) ([]Tx, error) {
 		var t Tx
 		if err := rows.Scan(&t.ID, &t.Period, &t.Year, &t.Month, &t.BookSection, &t.CategoryCode,
 			&t.CategoryName, &t.Description, &t.Department, &t.Amount, &t.Note,
-			&t.SourceRow, &t.Source); err != nil {
+			&t.DocDate, &t.DocNo, &t.SourceRow, &t.Source); err != nil {
 			return nil, err
 		}
 		out = append(out, t)
